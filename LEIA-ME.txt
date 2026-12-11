@@ -1,0 +1,36 @@
+OÁSIS CURSOS-THE — BETA 1.5
+
+ARQUIVOS
+- OASIS_CURSOS_THE_BETA_1.5.html: protótipo atualizado.
+- supabase/inscricoes_documentos.sql: migração inicial do banco para inscrições, aprovação e documentos privados.
+
+NOVIDADES NO PROTÓTIPO
+1. Anexos na ficha do aluno: RG, CNH, CPF, comprovante de residência, comprovante de renda, certidão de nascimento, histórico escolar, foto 3x4 ou outro.
+2. Aceita PDF, JPG e PNG, até 8 MB por arquivo.
+3. Menu "Inscrições online", com endereço de pré-inscrição.
+4. Formulário de pré-inscrição com dados do candidato e anexos.
+5. Fila de inscrições pendentes.
+6. Ações administrativas para aprovar, solicitar correção ou rejeitar.
+7. Ao aprovar, a ficha é convertida em aluno e permite informar a turma.
+
+IMPORTANTE — LIMITAÇÃO ATUAL
+Esta versão HTML continua sendo um protótipo local. Os dados ficam no navegador que está sendo usado. O formulário público, os anexos e a aprovação demonstrativa não sincronizam entre dispositivos e não constituem um serviço público real. O endereço gerado só será compartilhável de verdade após hospedar o sistema e conectar o Supabase.
+
+NÃO USE DOCUMENTOS REAIS NESTA DEMONSTRAÇÃO.
+Os anexos locais são guardados no IndexedDB do navegador. Eles não são enviados para um servidor e não são incluídos no backup JSON atual. Não limpe os dados do navegador antes de exportar/guardar o que for necessário.
+
+ETAPA DE PRODUÇÃO
+1. Criar/selecionar o projeto Supabase.
+2. Executar primeiro o schema inicial do backend já fornecido.
+3. Executar supabase/inscricoes_documentos.sql no SQL Editor.
+4. Conectar o formulário a um fluxo server-side seguro para criar a inscrição, fazer upload dos arquivos no bucket privado e registrar os metadados.
+5. Publicar o sistema em HTTPS com domínio/endereço público.
+6. Adicionar CAPTCHA, rate limiting, validação de conteúdo dos arquivos, auditoria e política de retenção/eliminação conforme LGPD.
+7. Testar RLS com usuários anônimos, Secretaria e Administrador antes de receber documentos reais.
+
+SEGURANÇA
+- Não colocar service_role no HTML.
+- Não tornar o bucket público.
+- Não armazenar documentos pessoais reais no protótipo local.
+- A migração SQL é uma base inicial e exige revisão/testes antes de produção.
+- A aprovação na interface Beta 1.5 é apenas local; a função SQL approve_application é a base server-side para a versão conectada.
