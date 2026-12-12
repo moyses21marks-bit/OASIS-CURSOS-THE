@@ -24,7 +24,17 @@ body.dark .notice{background:#3b321e;border-color:#65552a;color:#f5dfa2}.layout{
 #authCard h1{color:#142b49;margin:0 0 8px}#authCard label{display:block;font-size:13px;margin:14px 0 5px}#authCard input{width:100%}#authMsg{font-size:13px;color:#a4262c;min-height:20px;margin:10px 0}
 #cloudStatus{font-size:12px;color:#dbeafe;margin-left:auto}#logoutBtn{background:#fff;color:#142b49;border:0;border-radius:7px;padding:8px 12px;cursor:pointer}
 </style><body>
-<div id="authGate"><div id="authCard"><h1>OÁSIS CURSOS-THE</h1><p>Entre com sua conta autorizada para acessar o sistema.</p><form id="authForm"><label>E-mail</label><input id="authEmail" type="email" autocomplete="username" required><label>Senha</label><input id="authPassword" type="password" autocomplete="current-password" required><button class="btn" style="width:100%;margin-top:18px">Entrar</button></form><div id="authMsg"></div><small>Use a conta cadastrada no Supabase Auth. O perfil precisa estar ativo.</small></div></div>
+<div id="authGate"><div id="authCard"><h1>OÁSIS CURSOS-THE</h1><p>Entre com sua conta autorizada para acessar o sistema.</p><form id="authForm"><label>E-mail</label><input id="authEmail" type="email" autocomplete="username" required><label>Senha</label><input id="authPassword" type="password" autocomplete="current-password" required><button class="btn" style="width:100%;margin-top:18px">Entrar</button></form><div id="passwordSetup" style="display:none;margin-top:16px">
+<h2 style="font-size:19px;color:#142b49">Ativar acesso ao OÁSIS</h2>
+<p style="font-size:13px">Seu convite foi validado. Crie uma senha para acessar o sistema.</p>
+<form id="passwordSetupForm">
+<label for="newAccessPassword">Nova senha</label><input id="newAccessPassword" type="password" minlength="8" autocomplete="new-password" required>
+<label for="confirmAccessPassword">Confirmar nova senha</label><input id="confirmAccessPassword" type="password" minlength="8" autocomplete="new-password" required>
+<button class="btn" style="width:100%;margin-top:16px">Ativar conta e continuar</button>
+</form>
+<div id="passwordSetupMsg" style="font-size:13px;margin-top:10px"></div>
+</div>
+<div id="authMsg"></div><small>Use a conta cadastrada no Supabase Auth. O perfil precisa estar ativo.</small></div></div>
 <header><div class="brand">OÁSIS CURSOS-THE<small>Sistema de Gestão Escolar • Beta 2.2 — gestão conectada</small></div><span id="cloudStatus">Conectando...</span><button id="reloadCloudBtn" class="btn alt" style="display:none" onclick="reloadCloudState()">Atualizar dados</button><button id="logoutBtn" onclick="logout()">Sair</button><select id="role" onchange="roleChange()" style="display:none"><option>Administrador</option><option>Secretaria</option><option>Professor</option></select><button id="installAppBtn" class="btn" style="display:none" type="button">＋ Instalar aplicativo</button></header>
 <div class="layout"><nav id="nav">
 <button class="active" data-p="home" onclick="go('home')">▦ Visão geral</button><button data-p="users" onclick="go('users')">♙ Gerenciamento de usuários</button><button data-p="students" onclick="go('students')">♙ Alunos e matrículas</button><button data-p="applications" onclick="go('applications')">☷ Inscrições online</button><button data-p="courses" onclick="go('courses')">▤ Cursos</button><button data-p="classes" onclick="go('classes')">▦ Turmas e professores</button><button data-p="attendance" onclick="go('attendance')">✓ Frequência</button><button data-p="grades" onclick="go('grades')">✎ Notas</button><button data-p="plans" onclick="go('plans')">▣ Planos de aula</button><button data-p="reports" onclick="go('reports')">▥ Relatórios</button><button data-p="settings" onclick="go('settings')">⚙ Personalizar layout</button>
@@ -80,6 +90,9 @@ const $=s=>document.querySelector(s), esc=s=>String(s||'').replace(/[&<>"']/g,c=
 function applyAppSettings(){const a=db.appSettings||{};document.documentElement.style.setProperty('--b',a.primary||'#245f9e');document.documentElement.style.setProperty('--n',a.navy||'#142b49');document.body.style.fontSize=(a.fontSize||15)+'px';document.body.classList.toggle('dark',a.theme==='dark');const brand=document.querySelector('.brand');if(brand){brand.innerHTML=esc(a.schoolName||'OÁSIS CURSOS-THE')+'<small>'+esc(a.subtitle||'Sistema de Gestão Escolar')+'</small>';document.title=a.schoolName||'OÁSIS CURSOS-THE'}}
 const SUPABASE_URL='https://cadutltjbngvahywqgvw.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_5ggbPB7P_fyHwkwlD23eHA_FZ4GzotP';
+const AUTH_HASH_PARAMS=new URLSearchParams(location.hash.replace(/^#/,''));
+const AUTH_QUERY_PARAMS=new URLSearchParams(location.search);
+const AUTH_FLOW_TYPE=AUTH_HASH_PARAMS.get('type')||AUTH_QUERY_PARAMS.get('type')||(AUTH_QUERY_PARAMS.has('code')?'pkce':'');
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let currentUser=null, currentProfile=null, saveQueue=Promise.resolve(), cloudReady=false;
 let realtimeChannel=null, lastCloudUpdatedAt=null, cloudConflict=false, pendingCloudWrites=0, pendingCloudPayloads=[];
@@ -470,6 +483,22 @@ async function finishLogin(session){
  document.getElementById('authGate').style.display='none';
  await loadCloudState();applyAppSettings();roleChange();render();showTermsIfNeeded();
 }
+function showPasswordSetup(message=''){
+ document.getElementById('authForm').style.display='none';
+ document.getElementById('passwordSetup').style.display='block';
+ document.getElementById('authMsg').textContent=message;
+}
+document.getElementById('passwordSetupForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const msg=document.getElementById('passwordSetupMsg'),password=document.getElementById('newAccessPassword').value,confirmPassword=document.getElementById('confirmAccessPassword').value;
+ if(password.length<8){msg.textContent='A senha deve ter pelo menos 8 caracteres.';return;}
+ if(password!==confirmPassword){msg.textContent='As senhas não coincidem.';return;}
+ msg.textContent='Ativando sua conta...';
+ const {data,error}=await supabaseClient.auth.updateUser({password});
+ if(error){msg.textContent='Não foi possível definir a senha: '+error.message;return;}
+ try{await finishLogin({user:data.user});history.replaceState({},document.title,location.pathname);}
+ catch(err){msg.textContent='Senha definida, mas não foi possível carregar o perfil: '+(err.message||'erro');}
+});
 document.getElementById('authForm').addEventListener('submit',async e=>{e.preventDefault();const msg=document.getElementById('authMsg');msg.textContent='Verificando acesso...';const {data,error}=await supabaseClient.auth.signInWithPassword({email:document.getElementById('authEmail').value.trim(),password:document.getElementById('authPassword').value});if(error){msg.textContent='Não foi possível entrar: '+error.message;return}try{await finishLogin(data.session)}catch(err){await supabaseClient.auth.signOut();msg.textContent=err.message||'Falha ao carregar o perfil.';document.getElementById('authGate').style.display='flex'}});
 async function renderPublicRegistration(){
  document.getElementById('authGate').style.display='none';document.querySelector('header').style.display='none';document.getElementById('nav').style.display='none';document.querySelector('.layout').style.display='block';document.getElementById('app').style.maxWidth='760px';
@@ -495,6 +524,6 @@ async function renderPublicRegistration(){
  };
 }
 async function logout(){cloudReady=false;cloudConflict=false;lastCloudUpdatedAt=null;pendingCloudPayloads=[];pendingCloudWrites=0;if(realtimeChannel){await supabaseClient.removeChannel(realtimeChannel);realtimeChannel=null}await supabaseClient.auth.signOut();currentUser=null;currentProfile=null;document.getElementById('reloadCloudBtn').style.display='none';document.getElementById('authGate').style.display='flex';setCloudStatus('Sessão encerrada')}
-(async()=>{try{if(PUBLIC_MODE){await renderPublicRegistration();return}const {data}=await supabaseClient.auth.getSession();if(data.session)await finishLogin(data.session);else setCloudStatus('Aguardando login')}catch(err){setCloudStatus('Falha na conexão',true);document.getElementById('authMsg').textContent=err.message||'Não foi possível conectar ao Supabase.'}})();
+(async()=>{try{if(PUBLIC_MODE){await renderPublicRegistration();return}const {data}=await supabaseClient.auth.getSession();if(data.session&&(AUTH_FLOW_TYPE==='invite'||AUTH_FLOW_TYPE==='recovery'||AUTH_FLOW_TYPE==='signup'||AUTH_FLOW_TYPE==='pkce')){showPasswordSetup('Convite reconhecido. Defina sua senha para ativar o acesso.');return;}if(data.session)await finishLogin(data.session);else setCloudStatus('Aguardando login')}catch(err){setCloudStatus('Falha na conexão',true);document.getElementById('authMsg').textContent=err.message||'Não foi possível conectar ao Supabase.'}})();
 
 </script></body></html>
