@@ -41,3 +41,6 @@ O workflow `.github/workflows/deploy-pages.yml` tenta habilitar e publicar o sit
 
 ## Documentos
 Limites atuais do envio público: até 8 arquivos por pré-inscrição; PDF, JPEG ou PNG; 8 MB por arquivo. Os arquivos são armazenados em bucket privado.
+
+
+Última atualização de publicação: corrigida a configuração de checkout dos workflows; acompanhar GitHub Actions para confirmação do deploy.
