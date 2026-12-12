@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "OÁSIS CURSOS-THE",
+  "short_name": "OÁSIS",
+  "description": "Sistema de Gestão Escolar OÁSIS CURSOS-THE",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f6fa",
+  "theme_color": "#142b49",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
