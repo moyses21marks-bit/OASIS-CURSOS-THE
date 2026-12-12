@@ -123,7 +123,7 @@ function startRealtimeSync(){
   .subscribe(status=>{if(status==='SUBSCRIBED')setCloudStatus('Conectado • sincronização em tempo real');else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setCloudStatus('Tempo real indisponível; dados locais preservados',true)});
 }
 function go(p){page=p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.p===p));render()}
-function roleChange(){let r=$('#role').value;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('hidden',r==='Professor'&&['students','courses','classes','reports','settings','users','applications'].includes(b.dataset.p)||r==='Secretaria'&&['grades','plans','settings','users'].includes(b.dataset.p)||r!=='Administrador'&&['settings','users','applications','classes'].includes(b.dataset.p)));if($('#nav button.hidden.active'))go('home')}
+function roleChange(){let r=$('#role').value;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('hidden',r==='Professor'&&['students','courses','classes','reports','settings','users','applications','attendance','grades','plans'].includes(b.dataset.p)||r==='Secretaria'&&['grades','plans','settings','users'].includes(b.dataset.p)||r!=='Administrador'&&['settings','users','applications','classes'].includes(b.dataset.p)));if($('#nav button.hidden.active'))go('home')}
 function head(t,d,b){$('#app').innerHTML=`<h1>${t}</h1><p class="sub">${d}</p>${b}`}
 function form(id,fields,button){return `<form id="${id}" class="form">${fields}<div class="field full"><button class="btn">${button}</button></div></form>`}
 function field(label,name,type='text',extra=''){return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" ${extra}></div>`}
