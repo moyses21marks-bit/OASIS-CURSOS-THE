@@ -499,7 +499,22 @@ document.getElementById('passwordSetupForm').addEventListener('submit',async e=>
  try{await finishLogin({user:data.user});history.replaceState({},document.title,location.pathname);}
  catch(err){msg.textContent='Senha definida, mas não foi possível carregar o perfil: '+(err.message||'erro');}
 });
-document.getElementById('authForm').addEventListener('submit',async e=>{e.preventDefault();const msg=document.getElementById('authMsg');msg.textContent='Verificando acesso...';const {data,error}=await supabaseClient.auth.signInWithPassword({email:document.getElementById('authEmail').value.trim(),password:document.getElementById('authPassword').value});if(error){msg.textContent='Não foi possível entrar: '+error.message;return}try{await finishLogin(data.session)}catch(err){await supabaseClient.auth.signOut();msg.textContent=err.message||'Falha ao carregar o perfil.';document.getElementById('authGate').style.display='flex'}});
+document.getElementById('authForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const btn=e.submitter||document.querySelector('#authForm button[type="submit"]'),msg=document.getElementById('authMsg');
+ btn.disabled=true;btn.textContent='Verificando...';msg.textContent='Conectando à autenticação...';msg.style.color='#245f9e';
+ try{
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email:document.getElementById('authEmail').value.trim(),password:document.getElementById('authPassword').value});
+  if(error)throw new Error('Não foi possível entrar: '+error.message);
+  msg.textContent='Login confirmado. Carregando seu perfil...';
+  await finishLogin(data.session);
+ }catch(err){
+  document.getElementById('authGate').style.display='flex';
+  msg.style.color='#a4262c';
+  msg.textContent='A autenticação foi iniciada, mas o sistema não conseguiu abrir o painel: '+(err.message||'erro desconhecido')+'. Sua conta não foi excluída. Atualize a página e tente novamente.';
+  console.error('OASIS login:',err);
+ }finally{btn.disabled=false;btn.textContent='Entrar';}
+});
 async function renderPublicRegistration(){
  document.getElementById('authGate').style.display='none';document.querySelector('header').style.display='none';document.getElementById('nav').style.display='none';document.querySelector('.layout').style.display='block';document.getElementById('app').style.maxWidth='760px';
  const {data:courses,error}=await supabaseClient.from('courses').select('id,name').order('name');
