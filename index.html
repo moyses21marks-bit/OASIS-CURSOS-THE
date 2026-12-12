@@ -513,7 +513,7 @@ document.getElementById('forgotPasswordBtn').addEventListener('click',async()=>{
   const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:'https://moyses21marks-bit.github.io/OASIS-CURSOS-THE/'});
   if(error)throw error;
   msg.textContent='Se o e-mail estiver cadastrado, enviaremos um link para redefinir a senha. Verifique também o spam.';
- }catch(error){msg.style.color='#a4262c';msg.textContent='Não foi possível solicitar a recuperação: '+error.message;}
+ }catch(error){msg.style.color='#a4262c';const detail=String(error.message||'');msg.textContent=/rate limit|after \d+ seconds|too many requests/i.test(detail)?'O serviço de e-mail atingiu o limite temporário de envios. Aguarde antes de tentar novamente; não clique várias vezes. Sua conta continua preservada.':('Não foi possível solicitar a recuperação: '+detail);}
  finally{btn.disabled=false;}
 });
 document.getElementById('authForm').addEventListener('submit',async e=>{
