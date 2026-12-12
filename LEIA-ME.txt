@@ -1,36 +1,50 @@
-OÁSIS CURSOS-THE — BETA 1.5
+OASIS CURSOS-THE — PACOTE BETA 1.6
+Data da revisão: 12/12/2026
 
 ARQUIVOS
-- OASIS_CURSOS_THE_BETA_1.5.html: protótipo atualizado.
-- supabase/inscricoes_documentos.sql: migração inicial do banco para inscrições, aprovação e documentos privados.
+- OASIS_CURSOS_THE_BETA_1.6.html: aplicativo web (arquivo principal).
+- OASIS_BETA_1.6_AJUSTES_SEGURANCA.sql: registro dos ajustes de segurança aplicados no Supabase.
+- OASIS_CURSOS_THE_BETA_1.5.html: NÃO incluído nem alterado; mantenha sua cópia original como versão anterior.
 
-NOVIDADES NO PROTÓTIPO
-1. Anexos na ficha do aluno: RG, CNH, CPF, comprovante de residência, comprovante de renda, certidão de nascimento, histórico escolar, foto 3x4 ou outro.
-2. Aceita PDF, JPG e PNG, até 8 MB por arquivo.
-3. Menu "Inscrições online", com endereço de pré-inscrição.
-4. Formulário de pré-inscrição com dados do candidato e anexos.
-5. Fila de inscrições pendentes.
-6. Ações administrativas para aprovar, solicitar correção ou rejeitar.
-7. Ao aprovar, a ficha é convertida em aluno e permite informar a turma.
+RECURSOS PRESENTES NO HTML
+- Login por e-mail e senha via Supabase Auth.
+- Verificação do perfil e da situação ativa em public.profiles.
+- Painel, alunos/matrículas, cursos, frequência, notas, planos, relatórios e personalização.
+- Backup local em JSON.
+- Sincronização dos dados administrativos em public.oasis_app_state.
+- Acesso do perfil Professor bloqueado até implementar e testar permissões por turma.
+- Inscrição pública temporariamente desativada para não expor dados pessoais sem endpoint seguro.
 
-IMPORTANTE — LIMITAÇÃO ATUAL
-Esta versão HTML continua sendo um protótipo local. Os dados ficam no navegador que está sendo usado. O formulário público, os anexos e a aprovação demonstrativa não sincronizam entre dispositivos e não constituem um serviço público real. O endereço gerado só será compartilhável de verdade após hospedar o sistema e conectar o Supabase.
+CONFIGURAÇÃO DO PROJETO
+- Supabase: https://cadutltjbngvahywqgvw.supabase.co
+- Projeto: OASIS-CURSOS-THE
+- A chave publishable está configurada no HTML. Ela é pública e não substitui o login.
+- A conta precisa existir no Supabase Auth e possuir perfil ativo em public.profiles.
+- A conta administrativa existente foi identificada no banco; não compartilhe senha por chat.
 
-NÃO USE DOCUMENTOS REAIS NESTA DEMONSTRAÇÃO.
-Os anexos locais são guardados no IndexedDB do navegador. Eles não são enviados para um servidor e não são incluídos no backup JSON atual. Não limpe os dados do navegador antes de exportar/guardar o que for necessário.
+COMO EXECUTAR
+1. Extraia o ZIP.
+2. Abra OASIS_CURSOS_THE_BETA_1.6.html em um navegador com internet.
+3. Entre com a conta cadastrada no Supabase Auth.
+4. Para uso em equipe, hospede em HTTPS e cadastre o domínio em Authentication > URL Configuration no Supabase.
+5. Faça backup JSON antes de inserir dados reais importantes.
 
-ETAPA DE PRODUÇÃO
-1. Criar/selecionar o projeto Supabase.
-2. Executar primeiro o schema inicial do backend já fornecido.
-3. Executar supabase/inscricoes_documentos.sql no SQL Editor.
-4. Conectar o formulário a um fluxo server-side seguro para criar a inscrição, fazer upload dos arquivos no bucket privado e registrar os metadados.
-5. Publicar o sistema em HTTPS com domínio/endereço público.
-6. Adicionar CAPTCHA, rate limiting, validação de conteúdo dos arquivos, auditoria e política de retenção/eliminação conforme LGPD.
-7. Testar RLS com usuários anônimos, Secretaria e Administrador antes de receber documentos reais.
+VALIDAÇÕES REALIZADAS NESTA REVISÃO
+- Sintaxe JavaScript verificada com Node.js: sem erro.
+- 14 verificações estáticas dos recursos/fluxos: aprovadas.
+- Migration de endurecimento de segurança aplicada no Supabase: sucesso.
+- Diagnóstico Supabase: funções internas de trigger removidas de execução pública; permanecem avisos de proteção contra senhas vazadas desativada e funções auxiliares SECURITY DEFINER usadas pelas políticas.
+
+LIMITAÇÕES IMPORTANTES — AINDA NÃO É PRODUÇÃO
+- Não foi possível executar login real sem credenciais (não envie senha ao assistente).
+- Não foi possível concluir teste visual automatizado do navegador neste ambiente.
+- Os dados da aplicação sincronizam em um único documento JSONB; ainda não foram migrados para as tabelas relacionais definitivas.
+- Os documentos anexados permanecem no armazenamento local do navegador; o Storage privado ainda não foi integrado ao fluxo do aplicativo.
+- A inscrição pública está desativada até existir endpoint seguro com validação/limitação de abuso.
+- O perfil Professor permanece bloqueado até configurar atribuição de turmas e RLS por turma.
+- GitHub e hospedagem pública não foram publicados: não há integração GitHub autorizada/conectada nesta sessão.
 
 SEGURANÇA
-- Não colocar service_role no HTML.
-- Não tornar o bucket público.
-- Não armazenar documentos pessoais reais no protótipo local.
-- A migração SQL é uma base inicial e exige revisão/testes antes de produção.
-- A aprovação na interface Beta 1.5 é apenas local; a função SQL approve_application é a base server-side para a versão conectada.
+- Nunca coloque sb_secret ou service_role no HTML, em repositório ou em navegador.
+- Se uma chave secreta foi exposta, exclua-a no painel Supabase e gere outra apenas se algum backend seguro realmente precisar dela.
+- Não use este Beta para dados sensíveis de alunos até concluir os itens pendentes acima.
