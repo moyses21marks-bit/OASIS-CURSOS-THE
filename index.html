@@ -17,9 +17,9 @@ body.dark .notice{background:#3b321e;border-color:#65552a;color:#f5dfa2}.layout{
 #cloudStatus{font-size:12px;color:#dbeafe;margin-left:auto}#logoutBtn{background:#fff;color:#142b49;border:0;border-radius:7px;padding:8px 12px;cursor:pointer}
 </style><body>
 <div id="authGate"><div id="authCard"><h1>OÁSIS CURSOS-THE</h1><p>Entre com sua conta autorizada para acessar o sistema.</p><form id="authForm"><label>E-mail</label><input id="authEmail" type="email" autocomplete="username" required><label>Senha</label><input id="authPassword" type="password" autocomplete="current-password" required><button class="btn" style="width:100%;margin-top:18px">Entrar</button></form><div id="authMsg"></div><small>Use a conta cadastrada no Supabase Auth. O perfil precisa estar ativo.</small></div></div>
-<header><div class="brand">OÁSIS CURSOS-THE<small>Sistema de Gestão Escolar • Beta 1.6 — autenticação e sincronização Supabase</small></div><span id="cloudStatus">Conectando...</span><button id="logoutBtn" onclick="logout()">Sair</button><select id="role" onchange="roleChange()" style="display:none"><option>Administrador</option><option>Secretaria</option><option>Professor</option></select></header>
+<header><div class="brand">OÁSIS CURSOS-THE<small>Sistema de Gestão Escolar • Beta 2.0 — administração conectada</small></div><span id="cloudStatus">Conectando...</span><button id="reloadCloudBtn" class="btn alt" style="display:none" onclick="reloadCloudState()">Atualizar dados</button><button id="logoutBtn" onclick="logout()">Sair</button><select id="role" onchange="roleChange()" style="display:none"><option>Administrador</option><option>Secretaria</option><option>Professor</option></select></header>
 <div class="layout"><nav id="nav">
-<button class="active" data-p="home" onclick="go('home')">▦ Visão geral</button><button data-p="users" onclick="go('users')">♙ Gerenciamento de usuários</button><button data-p="students" onclick="go('students')">♙ Alunos e matrículas</button><button data-p="applications" onclick="go('applications')">☷ Inscrições online</button><button data-p="courses" onclick="go('courses')">▤ Cursos e turmas</button><button data-p="attendance" onclick="go('attendance')">✓ Frequência</button><button data-p="grades" onclick="go('grades')">✎ Notas</button><button data-p="plans" onclick="go('plans')">▣ Planos de aula</button><button data-p="reports" onclick="go('reports')">▥ Relatórios</button><button data-p="settings" onclick="go('settings')">⚙ Personalizar layout</button>
+<button class="active" data-p="home" onclick="go('home')">▦ Visão geral</button><button data-p="users" onclick="go('users')">♙ Gerenciamento de usuários</button><button data-p="students" onclick="go('students')">♙ Alunos e matrículas</button><button data-p="applications" onclick="go('applications')">☷ Inscrições online</button><button data-p="courses" onclick="go('courses')">▤ Cursos</button><button data-p="classes" onclick="go('classes')">▦ Turmas e professores</button><button data-p="attendance" onclick="go('attendance')">✓ Frequência</button><button data-p="grades" onclick="go('grades')">✎ Notas</button><button data-p="plans" onclick="go('plans')">▣ Planos de aula</button><button data-p="reports" onclick="go('reports')">▥ Relatórios</button><button data-p="settings" onclick="go('settings')">⚙ Personalizar layout</button>
 </nav><main id="app"></main></div>
 
 <div id="termsGate" role="dialog" aria-modal="true" aria-labelledby="termsTitle">
@@ -74,10 +74,56 @@ const SUPABASE_URL='https://cadutltjbngvahywqgvw.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_5ggbPB7P_fyHwkwlD23eHA_FZ4GzotP';
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let currentUser=null, currentProfile=null, saveQueue=Promise.resolve(), cloudReady=false;
+let realtimeChannel=null, lastCloudUpdatedAt=null, cloudConflict=false, pendingCloudWrites=0, pendingCloudPayloads=[];
 function setCloudStatus(t, bad=false){const el=document.getElementById('cloudStatus');if(el){el.textContent=t;el.style.color=bad?'#fecaca':'#dbeafe'}}
-function persist(){localStorage.setItem(K,JSON.stringify(db));applyAppSettings();render();if(cloudReady){saveQueue=saveQueue.then(async()=>{const {error}=await supabaseClient.from('oasis_app_state').upsert({state_key:'main',payload:db,updated_by:currentUser.id,updated_at:new Date().toISOString()},{onConflict:'state_key'});if(error)throw error;setCloudStatus('Sincronizado na nuvem')}).catch(e=>{setCloudStatus('Erro ao sincronizar: '+(e.message||'verifique a conexão'),true);console.error(e)});}}
+function showCloudConflict(message){cloudConflict=true;const b=document.getElementById('reloadCloudBtn');if(b)b.style.display='inline-block';setCloudStatus(message||'Alteração em outro dispositivo. Atualize os dados.',true)}
+function persist(){
+ localStorage.setItem(K,JSON.stringify(db));applyAppSettings();render();
+ if(cloudReady&&currentUser){
+  const snapshot=JSON.parse(JSON.stringify(db));const snapshotSignature=JSON.stringify(snapshot);pendingCloudPayloads.push(snapshotSignature);pendingCloudWrites++;
+  setCloudStatus('Salvando alterações...');
+  saveQueue=saveQueue.then(async()=>{
+   if(cloudConflict)return;
+   const {data,error}=await supabaseClient.rpc('save_oasis_app_state',{p_payload:snapshot,p_expected_updated_at:lastCloudUpdatedAt});
+   if(error)throw error;
+   const result=Array.isArray(data)?data[0]:data;
+   if(!result||result.saved!==true){showCloudConflict('Conflito de edição. Confira os dados antes de continuar.');return;}
+   lastCloudUpdatedAt=result.current_updated_at;
+   setCloudStatus('Salvo e sincronizado');
+  }).catch(e=>{setCloudStatus('Falha ao salvar: '+(e.message||'verifique a conexão'),true);console.error(e)}).finally(()=>{pendingCloudWrites=Math.max(0,pendingCloudWrites-1);const pendingIndex=pendingCloudPayloads.indexOf(snapshotSignature);if(pendingIndex>=0)pendingCloudPayloads.splice(pendingIndex,1)});
+ }
+}
+function normalizeCloudPayload(payload){
+ db={...db,...(payload||{})};db.applications=db.applications||[];db.users=db.users||[];db.turmaLimits=db.turmaLimits||{};
+ db.appSettings=db.appSettings||{schoolName:'OÁSIS CURSOS-THE',subtitle:'Sistema de Gestão Escolar',primary:'#245f9e',navy:'#142b49',theme:'light',fontSize:'15',radius:'13'};
+}
+async function applyLatestCloudState(showMessage=true){
+ const {data,error}=await supabaseClient.from('oasis_app_state').select('payload,updated_at').eq('state_key','main').single();
+ if(error)throw error;
+ normalizeCloudPayload(data.payload);lastCloudUpdatedAt=data.updated_at;localStorage.setItem(K,JSON.stringify(db));
+ applyAppSettings();roleChange();render();cloudConflict=false;
+ const b=document.getElementById('reloadCloudBtn');if(b)b.style.display='none';
+ if(showMessage)setCloudStatus('Dados atualizados deste dispositivo');
+}
+async function reloadCloudState(){
+ if(!cloudReady)return;
+ if(!confirm('Isso substituirá os dados que estão neste navegador pelos dados mais recentes salvos na nuvem. Deseja continuar?'))return;
+ try{await saveQueue;await applyLatestCloudState(true)}catch(e){setCloudStatus('Não foi possível atualizar: '+(e.message||'erro'),true)}
+}
+async function handleRemoteStateChange(row){
+ if(!row||!row.updated_at||row.updated_at===lastCloudUpdatedAt)return;
+ if(pendingCloudPayloads.includes(JSON.stringify(row.payload)))return;
+ if(pendingCloudWrites>0){showCloudConflict('Outro dispositivo alterou os dados. Revise antes de salvar.');return;}
+ try{await applyLatestCloudState(true)}catch(e){setCloudStatus('Falha ao receber atualização: '+(e.message||'erro'),true)}
+}
+function startRealtimeSync(){
+ if(realtimeChannel)supabaseClient.removeChannel(realtimeChannel);
+ realtimeChannel=supabaseClient.channel('oasis-app-state-'+currentUser.id)
+  .on('postgres_changes',{event:'*',schema:'public',table:'oasis_app_state',filter:'state_key=eq.main'},payload=>handleRemoteStateChange(payload.new))
+  .subscribe(status=>{if(status==='SUBSCRIBED')setCloudStatus('Conectado • sincronização em tempo real');else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setCloudStatus('Tempo real indisponível; dados locais preservados',true)});
+}
 function go(p){page=p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.p===p));render()}
-function roleChange(){let r=$('#role').value;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('hidden',r==='Professor'&&['students','courses','reports','settings','users','applications'].includes(b.dataset.p)||r==='Secretaria'&&['grades','plans','settings','users'].includes(b.dataset.p)||r!=='Administrador'&&['settings','users','applications'].includes(b.dataset.p)));if($('#nav button.hidden.active'))go('home')}
+function roleChange(){let r=$('#role').value;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('hidden',r==='Professor'&&['students','courses','classes','reports','settings','users','applications'].includes(b.dataset.p)||r==='Secretaria'&&['grades','plans','settings','users'].includes(b.dataset.p)||r!=='Administrador'&&['settings','users','applications','classes'].includes(b.dataset.p)));if($('#nav button.hidden.active'))go('home')}
 function head(t,d,b){$('#app').innerHTML=`<h1>${t}</h1><p class="sub">${d}</p>${b}`}
 function form(id,fields,button){return `<form id="${id}" class="form">${fields}<div class="field full"><button class="btn">${button}</button></div></form>`}
 function field(label,name,type='text',extra=''){return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" ${extra}></div>`}
@@ -85,8 +131,8 @@ function options(arr){return arr.map(x=>`<option>${esc(x)}</option>`).join('')}
 function render(){
 if(PUBLIC_MODE){document.querySelector('#app').innerHTML='<div class="panel"><h1>Inscrições online indisponíveis</h1><p>O formulário público será liberado após a implantação da validação segura no servidor.</p></div>';return}
 let S=db.students.length,C=db.courses.length,P=db.plans.length;
-if(page==='home')head('Visão geral','Resumo administrativo da escola.',`<div class="cards">${[['Alunos matriculados',S],['Cursos cadastrados',C],['Planos de aula',P],['Registros de presença',db.attendance.length]].map(x=>`<div class="card"><div class="muted">${x[0]}</div><div class="kpi">${x[1]}</div></div>`).join('')}</div><div class="panel"><h2>Bem-vindo ao OÁSIS CURSOS-THE</h2><p>Cadastre os cursos, matricule os alunos presencialmente pela secretaria e acompanhe frequência, notas e planos pedagógicos.</p><div class="notice">Beta 1.6: acesso autenticado pelo Supabase. Cadastros administrativos são sincronizados na nuvem; documentos anexados ainda permanecem locais neste navegador.</div></div>`);
-if(page==='students'){head('Alunos e matrículas','Cadastro presencial com documentação anexada.',`<div class="panel"><h2>Nova matrícula</h2>${form('sf',field('Nome completo *','name','text','required')+field('CPF / documento','doc')+field('Telefone','phone')+field('Nascimento','birth','date')+`<div class="field"><label>Curso</label><select name="course">${options(db.courses.map(x=>x.name))}</select></div>`+field('Turma','group')+`<div class="field"><label>Situação do aluno</label><select name="status"><option>Cursando</option><option>Desistente</option><option>Concluído</option><option>Trancado</option><option>Transferido</option></select></div><div class="field full"><label>Documentação do aluno</label><div id="studentDocRows"></div><button type="button" class="btn alt" onclick="addDocumentRow('studentDocRows')">+ Adicionar outro documento</button><small class="muted">Escolha o tipo e o arquivo em cada linha. PDF, JPG ou PNG, até 8 MB por arquivo.</small></div><div class="field full"><label>Observações</label><textarea name="notes" placeholder="Observações administrativas..."></textarea></div>`,'Salvar matrícula')}</div><div class="panel"><h2>Alunos cadastrados (${S})</h2><p class="muted">Atenção: os metadados e cadastros sincronizam na nuvem; o conteúdo dos documentos anexados ainda fica somente neste navegador. Não use anexos como arquivo institucional até a integração do Storage.</p><div class="tablewrap"><table><tr><th>Nome</th><th>Documento</th><th>Telefone</th><th>Curso</th><th>Turma</th><th>Documentos</th><th>Situação</th><th>Ações</th></tr>${db.students.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${esc(x.doc)}</td><td>${esc(x.phone)}</td><td>${esc(x.course)}</td><td>${esc(x.group)}</td><td>${(x.documents||[]).length} arquivo(s) ${ (x.documents||[]).map(d=>`<button class="btn alt" onclick="openLocalDoc('${d.id}')">${esc(d.name)}</button>`).join(' ')}</td><td><span class="tag">${esc(x.status||'Cursando')}</span></td><td>${$('#role').value==='Administrador'?`<button class="btn alt" onclick="editStudent(${i})">Editar</button> <button class="btn" style="background:#a4262c" onclick="deleteStudent(${i})">Excluir</button>`:'Somente consulta'}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nenhum aluno cadastrado.</td></tr>'}</table></div></div>`);addDocumentRow('studentDocRows');$('#sf').onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));data.status=data.status||'Cursando';const turma=(data.group||'').trim();const limite=Number(db.turmaLimits[turma]||0);const ocupadas=db.students.filter(x=>(x.group||'').trim().toLowerCase()===turma.toLowerCase()&&(x.status||'Cursando')==='Cursando').length;if(data.status==='Cursando'&&turma&&limite>0&&ocupadas>=limite){alert('Esta turma atingiu o limite de '+limite+' alunos.');return}try{data.documents=await saveDocumentRows('studentDocRows');db.students.push(data);persist()}catch(err){alert(err.message||'Não foi possível salvar os documentos.')}}}
+if(page==='home')head('Visão geral','Resumo administrativo da escola.',`<div class="cards">${[['Alunos matriculados',S],['Cursos cadastrados',C],['Planos de aula',P],['Registros de presença',db.attendance.length]].map(x=>`<div class="card"><div class="muted">${x[0]}</div><div class="kpi">${x[1]}</div></div>`).join('')}</div><div class="panel"><h2>Bem-vindo ao OÁSIS CURSOS-THE</h2><p>Cadastre os cursos, matricule os alunos presencialmente pela secretaria e acompanhe frequência, notas e planos pedagógicos.</p><div class="notice">Beta 2.0: sincronização em tempo real, documentos privados, administração real de usuários e atribuição de professores às turmas.</div></div>`);
+if(page==='students'){head('Alunos e matrículas','Cadastro presencial com documentação anexada.',`<div class="panel"><h2>Nova matrícula</h2>${form('sf',field('Nome completo *','name','text','required')+field('CPF / documento','doc')+field('Telefone','phone')+field('Nascimento','birth','date')+`<div class="field"><label>Curso</label><select name="course">${options(db.courses.map(x=>x.name))}</select></div>`+field('Turma','group')+`<div class="field"><label>Situação do aluno</label><select name="status"><option>Cursando</option><option>Desistente</option><option>Concluído</option><option>Trancado</option><option>Transferido</option></select></div><div class="field full"><label>Documentação do aluno</label><div id="studentDocRows"></div><button type="button" class="btn alt" onclick="addDocumentRow('studentDocRows')">+ Adicionar outro documento</button><small class="muted">Escolha o tipo e o arquivo em cada linha. PDF, JPG ou PNG, até 8 MB por arquivo.</small></div><div class="field full"><label>Observações</label><textarea name="notes" placeholder="Observações administrativas..."></textarea></div>`,'Salvar matrícula')}</div><div class="panel"><h2>Alunos cadastrados (${S})</h2><p class="muted">Os documentos novos ficam no Storage privado. Anexos antigos deste navegador podem ser migrados pelo botão abaixo.</p><button class="btn alt" onclick="migrateLegacyStudentDocs()">Migrar anexos antigos deste navegador para a nuvem</button><div class="tablewrap"><table><tr><th>Nome</th><th>Documento</th><th>Telefone</th><th>Curso</th><th>Turma</th><th>Documentos</th><th>Situação</th><th>Ações</th></tr>${db.students.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${esc(x.doc)}</td><td>${esc(x.phone)}</td><td>${esc(x.course)}</td><td>${esc(x.group)}</td><td>${(x.documents||[]).length} arquivo(s) ${ (x.documents||[]).map(d=>`<button class="btn alt" onclick="openStudentDoc(${i},'${d.id}')">${esc(d.name)}</button>`).join(' ')}</td><td><span class="tag">${esc(x.status||'Cursando')}</span></td><td>${$('#role').value==='Administrador'?`<button class="btn alt" onclick="editStudent(${i})">Editar</button> <button class="btn" style="background:#a4262c" onclick="deleteStudent(${i})">Excluir</button>`:'Somente consulta'}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nenhum aluno cadastrado.</td></tr>'}</table></div></div>`);addDocumentRow('studentDocRows');$('#sf').onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));data.status=data.status||'Cursando';const turma=(data.group||'').trim();const limite=Number(db.turmaLimits[turma]||0);const ocupadas=db.students.filter(x=>(x.group||'').trim().toLowerCase()===turma.toLowerCase()&&(x.status||'Cursando')==='Cursando').length;if(data.status==='Cursando'&&turma&&limite>0&&ocupadas>=limite){alert('Esta turma atingiu o limite de '+limite+' alunos.');return}try{data.id=crypto.randomUUID();data.documents=await saveDocumentRows('studentDocRows','student',data.id);db.students.push(data);persist()}catch(err){alert(err.message||'Não foi possível salvar os documentos.')}}}
 if(page==='applications'){const pending=db.applications.filter(a=>a.status==='Pendente').length;head('Inscrições online','Compartilhe o link público e analise as solicitações antes de matricular.',`<div class="notice"><b>Atenção:</b> o formulário público ainda não está publicado nem conectado a uma função segura. Não divulgue o link até a implantação da inscrição pública.</div><div class="panel"><h2>Link para futuros alunos</h2><p>Envie este endereço para que o candidato preencha a ficha e anexe os documentos.</p><input id="publicLink" readonly value="${esc(location.href.split('?')[0]+'?cadastro=publico')}"><button class="btn" onclick="copyPublicLink()">Copiar link de inscrição</button></div><div class="panel"><h2>Solicitações recebidas (${db.applications.length}) — Pendentes: ${pending}</h2><div class="tablewrap"><table><tr><th>Nome</th><th>Telefone</th><th>Curso</th><th>Recebida em</th><th>Documentos</th><th>Status</th><th>Ações</th></tr>${db.applications.map((a,i)=>`<tr><td>${esc(a.name)}</td><td>${esc(a.phone)}</td><td>${esc(a.course)}</td><td>${new Date(a.createdAt).toLocaleString('pt-BR')}</td><td>${(a.documents||[]).map(d=>`<button class="btn alt" onclick="openLocalDoc('${d.id}')">${esc(d.name)}</button>`).join(' ')||'—'}</td><td><span class="tag">${esc(a.status)}</span></td><td>${a.status==='Pendente'?`<button class="btn" onclick="approveApplication(${i})">Aprovar</button> <button class="btn alt" onclick="requestApplicationFix(${i})">Solicitar correção</button> <button class="btn" style="background:#a4262c" onclick="rejectApplication(${i})">Rejeitar</button>`:'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nenhuma inscrição recebida.</td></tr>'}</table></div></div>`)}
 if(page==='courses'){head('Cursos e turmas','Cadastre os cursos gratuitos oferecidos pela escola.',`<div class="panel"><h2>Novo curso</h2>${form('cf',field('Nome do curso *','name','text','required')+field('Carga horária (h)','hours','number')+field('Professor responsável','teacher')+field('Vagas','seats','number')+`<div class="field full"><label>Descrição</label><textarea name="description"></textarea></div>`,'Cadastrar curso')}</div><div class="panel"><h2>Cursos cadastrados</h2><div class="tablewrap"><table><tr><th>Curso</th><th>Carga horária</th><th>Professor responsável</th><th>Vagas</th><th>Descrição</th><th>Ações</th></tr>${db.courses.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${esc(x.hours||'—')} h</td><td>${esc(x.teacher||'—')}</td><td>${esc(x.seats||'—')}</td><td>${esc(x.description||'—')}</td><td>${$('#role').value==='Administrador'?`<button class="btn alt" onclick="editCourse(${i})">Editar</button> <button class="btn" style="background:#a4262c" onclick="deleteCourse(${i})">Excluir</button>`:'Somente consulta'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Nenhum curso cadastrado.</td></tr>'}</table></div></div>`);$('#cf').onsubmit=e=>{e.preventDefault();db.courses.push(Object.fromEntries(new FormData(e.target)));persist()}}
 if(page==='attendance'){head('Controle de frequência','Registre a presença ou falta de cada aluno por aula.',`<div class="panel"><h2>Registrar chamada</h2>${form('af',`<div class="field"><label>Aluno</label><select name="student">${options(db.students.map(x=>x.name))}</select></div>`+field('Data da aula','date','date','required')+field('Curso / turma','group')+`<div class="field"><label>Situação</label><select name="status"><option>Presente</option><option>Falta</option><option>Falta justificada</option></select></div>`,'Registrar frequência')}</div><div class="panel"><h2>Registros</h2><div class="tablewrap"><table><tr><th>Aluno</th><th>Data</th><th>Curso/turma</th><th>Situação</th></tr>${db.attendance.map(x=>`<tr><td>${esc(x.student)}</td><td>${esc(x.date)}</td><td>${esc(x.group)}</td><td>${esc(x.status)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Sem registros.</td></tr>'}</table></div></div>`);$('#af').onsubmit=e=>{e.preventDefault();db.attendance.push(Object.fromEntries(new FormData(e.target)));persist()}}
@@ -94,41 +140,31 @@ if(page==='grades'){head('Notas e avaliações','Lance resultados de provas, ati
 if(page==='plans'){head('Planos de aula','Organize o planejamento pedagógico de cada curso, módulo e aula.',`<div class="panel"><h2>Novo plano de aula</h2>${form('pf',`<div class="field"><label>Curso</label><select name="course">${options(db.courses.map(x=>x.name))}</select></div>`+field('Professor','teacher')+field('Módulo / unidade','module')+field('Aula / sequência','lesson')+field('Tema da aula *','topic','text','required')+`<div class="field full"><label>Objetivos de aprendizagem</label><textarea name="objectives"></textarea></div><div class="field full"><label>Conteúdo programático</label><textarea name="content"></textarea></div><div class="field full"><label>Metodologia e atividades</label><textarea name="method"></textarea></div>`+field('Recursos didáticos','resources')+field('Duração (horas)','duration','number')+`<div class="field full"><label>Forma de avaliação</label><textarea name="evaluation"></textarea></div>`,'Salvar plano de aula')}</div><div class="panel"><h2>Planos cadastrados (${P})</h2>${db.plans.map(x=>`<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(x.course)} — ${esc(x.topic)}</b><p class="muted">${esc(x.module)} • ${esc(x.lesson)} • Professor: ${esc(x.teacher)}</p><details><summary>Ver planejamento completo</summary><p><b>Objetivos:</b> ${esc(x.objectives)}</p><p><b>Conteúdo:</b> ${esc(x.content)}</p><p><b>Metodologia:</b> ${esc(x.method)}</p><p><b>Recursos:</b> ${esc(x.resources)} • <b>Duração:</b> ${esc(x.duration)} h</p><p><b>Avaliação:</b> ${esc(x.evaluation)}</p></details></div>`).join('')||'<p class="empty">Nenhum plano cadastrado.</p>'}</div>`);$('#pf').onsubmit=e=>{e.preventDefault();db.plans.push(Object.fromEntries(new FormData(e.target)));persist()}}
 
 if(page==='users'){
- if($('#role').value!=='Administrador'){head('Acesso restrito','Somente o Administrador pode acessar o gerenciamento de usuários.','<div class="notice">Selecione o perfil Administrador para visualizar esta área de demonstração.</div>');return}
- const users=db.users||[];
- const rows=users.map((u,i)=>`<tr>
- <td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.role)}</td>
- <td><span class="pill">${esc(u.status)}</span></td><td>${esc(u.createdAt||'—')}</td>
- <td><button class="btn alt" onclick="toggleUser(${i})">${u.status==='Ativo'?'Bloquear':'Reativar'}</button>
- <button class="btn danger" onclick="deleteUser(${i})">Excluir</button></td></tr>`).join('');
- head('Gerenciamento de usuários','Área administrativa para organizar os acessos dos funcionários.',`
- <div class="notice"><b>Atenção:</b> esta tela registra somente dados cadastrais localmente. Ainda não cria contas autenticadas nem senhas. A criação, bloqueio, redefinição de senha e último acesso reais dependem da conexão com Supabase Auth.</div>
- <div class="panel"><h2>Cadastrar funcionário</h2>
- <form id="userForm" class="form">
-  <div class="field"><label>Nome completo *</label><input name="name" required maxlength="120"></div>
-  <div class="field"><label>E-mail de acesso *</label><input name="email" type="email" required maxlength="180"></div>
-  <div class="field"><label>Perfil *</label><select name="role" required><option value="Secretaria">Secretaria</option><option value="Professor">Professor</option><option value="Administrador">Administrador</option></select></div>
-  <div class="field"><label>Situação</label><select name="status"><option>Ativo</option><option>Bloqueado</option></select></div>
-  <div class="field full"><button class="btn">Adicionar usuário à lista</button></div>
- </form></div>
- <div class="panel"><h2>Usuários cadastrados (${users.length})</h2>
- <div class="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Cadastro</th><th>Ações</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nenhum usuário cadastrado.</td></tr>'}</tbody></table></div></div>
- <div class="panel"><h2>Recursos previstos para a versão conectada</h2><ul>
- <li>Convite por e-mail e criação de senha pelo próprio funcionário.</li>
- <li>Redefinição de senha por fluxo seguro.</li>
- <li>Bloqueio e reativação de contas no servidor.</li>
- <li>Autenticação individual, MFA para administradores e encerramento de sessões.</li>
- <li>Registro de último acesso e trilha de auditoria.</li></ul>
- <p class="muted">Não cadastre senhas nesta versão. Nenhuma senha é solicitada ou armazenada aqui.</p></div>`);
+ if(currentProfile?.role!=='administrador'){head('Acesso restrito','Somente o Administrador pode gerenciar contas.','<div class="notice">Esta área utiliza o Supabase Auth e não aceita cadastros locais.</div>');return}
+ head('Gerenciamento de usuários','Convites reais pelo Supabase Auth, perfis e bloqueio de acesso.',`
+ <div class="notice"><b>Segurança:</b> o convite é enviado por e-mail. O funcionário define a própria senha. Professores permanecem bloqueados até que a configuração de turmas e o módulo de acesso docente estejam liberados.</div>
+ <div class="panel"><h2>Convidar funcionário</h2><form id="userForm" class="form">
+ <div class="field"><label>Nome completo *</label><input name="full_name" required maxlength="120"></div>
+ <div class="field"><label>E-mail *</label><input name="email" type="email" required maxlength="180"></div>
+ <div class="field"><label>Perfil *</label><select name="role" required><option value="secretaria">Secretaria</option><option value="professor">Professor (acesso pendente)</option><option value="administrador">Administrador</option></select></div>
+ <div class="field full"><button class="btn">Enviar convite por e-mail</button></div></form><p id="userActionStatus" class="muted"></p></div>
+ <div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h2>Contas do sistema</h2><button class="btn alt" type="button" onclick="loadAdminUsers()">Atualizar lista</button></div><div id="adminUsersList" class="tablewrap">Carregando contas do servidor...</div></div>`);
  const uf=$('#userForm');
- if(uf)uf.onsubmit=e=>{
-  e.preventDefault();
-  const data=Object.fromEntries(new FormData(uf));
-  const email=String(data.email||'').trim().toLowerCase();
-  if(db.users.some(u=>String(u.email).toLowerCase()===email)){alert('Já existe um cadastro com esse e-mail.');return}
-  db.users.push({name:String(data.name).trim(),email,role:data.role,status:data.status,createdAt:new Date().toLocaleDateString('pt-BR')});
-  persist();alert('Cadastro adicionado à lista local. A conta de login ainda não foi criada no servidor.');
- };
+ uf.onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(uf));const status=$('#userActionStatus');status.textContent='Enviando convite...';const {data,error}=await supabaseClient.functions.invoke('oasis-admin-users',{body:{action:'invite',full_name:f.full_name,email:f.email,role:f.role}});if(error||data?.error){status.textContent='Falha: '+(data?.error||error.message);return}status.textContent=data.message||'Convite enviado.';uf.reset();await loadAdminUsers()};
+ loadAdminUsers();
+}
+
+if(page==='classes'){
+ if(currentProfile?.role!=='administrador'){head('Acesso restrito','Somente o Administrador pode atribuir professores às turmas.','<div class="notice">A atribuição de professores é uma operação administrativa.</div>');return}
+ head('Turmas e professores','Crie turmas e atribua cada uma ao professor responsável.',`<div class="panel"><h2>Nova turma</h2><form id="classForm" class="form">
+ <div class="field"><label>Curso *</label><select name="course_id" id="classCourse" required></select></div>
+ <div class="field"><label>Nome da turma *</label><input name="name" required maxlength="100" placeholder="Ex.: TURMA A"></div>
+ <div class="field"><label>Horário</label><input name="schedule" maxlength="160" placeholder="Dias e horários"></div>
+ <div class="field"><label>Capacidade</label><input name="capacity" type="number" min="0" value="6"></div>
+ <div class="field"><label>Professor responsável</label><select name="teacher_id" id="classTeacher"><option value="">Sem professor atribuído</option></select></div>
+ <div class="field full"><button class="btn">Cadastrar turma</button></div></form><p id="classStatus" class="muted"></p></div>
+ <div class="panel"><h2>Turmas cadastradas</h2><div id="classesList" class="tablewrap">Carregando turmas...</div></div>`);
+ loadClassesPage();
 }
 
 if(page==='settings'){const a=db.appSettings;head('Personalizar layout','Ajuste a identidade visual do aplicativo. As alterações ficam salvas neste navegador.',`<div class="panel"><h2>Identidade da escola</h2>${form('settingsForm',field('Nome exibido no cabeçalho','schoolName','text',`value="${esc(a.schoolName)}" required`)+field('Subtítulo','subtitle','text',`value="${esc(a.subtitle)}"`)+field('Cor principal','primary','color',`value="${esc(a.primary)}"`)+field('Cor do cabeçalho','navy','color',`value="${esc(a.navy)}"`)+`<div class="field"><label>Tema</label><select name="theme"><option value="light" ${a.theme==='light'?'selected':''}>Claro</option><option value="dark" ${a.theme==='dark'?'selected':''}>Escuro</option></select></div>`+`<div class="field"><label>Tamanho da fonte</label><select name="fontSize"><option value="14" ${a.fontSize==='14'?'selected':''}>Pequeno</option><option value="15" ${a.fontSize==='15'?'selected':''}>Padrão</option><option value="17" ${a.fontSize==='17'?'selected':''}>Grande</option><option value="18" ${a.fontSize==='18'?'selected':''}>Muito grande</option></select></div>`+`<div class="field"><label>Arredondamento dos painéis</label><select name="radius"><option value="8" ${String(a.radius)==='8'?'selected':''}>Discreto</option><option value="13" ${String(a.radius)==='13'?'selected':''}>Padrão</option><option value="20" ${String(a.radius)==='20'?'selected':''}>Arredondado</option></select></div>`,'Salvar personalização')}</div><div class="panel"><h2>Restaurar aparência</h2><p>Volta às cores e configurações originais do OÁSIS.</p><button class="btn alt" onclick="resetLayout()">Restaurar layout padrão</button></div>`);$('#settingsForm').onsubmit=e=>{e.preventDefault();db.appSettings=Object.fromEntries(new FormData(e.target));persist();alert('Personalização salva com sucesso.')}}
@@ -199,30 +235,73 @@ function editStudent(i){
  if(notes===null)return;
  st.status=normalized;st.notes=notes.trim();persist();
 }
-function deleteStudent(i){
+async function deleteStudent(i){
  if($('#role').value!=='Administrador'){alert('Somente o Administrador pode excluir alunos.');return}
  const st=db.students[i];if(!st)return;
- if(!confirm('Confirma a exclusão do cadastro de '+st.name+'? Esta ação também removerá os registros de frequência e notas vinculados pelo nome do aluno. Faça um backup antes de continuar.'))return;
- const name=st.name;
- db.students.splice(i,1);
- db.attendance=db.attendance.filter(x=>x.student!==name);
- db.grades=db.grades.filter(x=>x.student!==name);
- persist();
+ if(!confirm('Confirma a exclusão do cadastro de '+st.name+'? Os documentos armazenados na nuvem, registros de frequência e notas vinculados pelo nome também serão removidos. Faça um backup antes de continuar.'))return;
+ try{
+  if(st.id){
+   const {data:docs,error:readErr}=await supabaseClient.from('student_documents').select('id,storage_path').eq('owner_type','student').eq('owner_id',st.id);
+   if(readErr)throw new Error('Não foi possível localizar os documentos do aluno: '+readErr.message);
+   const paths=(docs||[]).map(x=>x.storage_path).filter(Boolean);
+   if(paths.length){const {error:storageErr}=await supabaseClient.storage.from(DOC_BUCKET).remove(paths);if(storageErr)throw new Error('Não foi possível remover os arquivos da nuvem: '+storageErr.message)}
+   const ids=(docs||[]).map(x=>x.id);
+   if(ids.length){const {error:metaErr}=await supabaseClient.from('student_documents').delete().in('id',ids);if(metaErr)throw new Error('Arquivos removidos, mas não foi possível remover seus registros: '+metaErr.message)}
+  }
+  const name=st.name;
+  db.students.splice(i,1);
+  db.attendance=db.attendance.filter(x=>x.student!==name);
+  db.grades=db.grades.filter(x=>x.student!==name);
+  persist();
+ }catch(err){alert(err.message||'Não foi possível excluir o aluno. Nenhum cadastro foi removido do sistema.');}
 }
 
 const DOC_DB='oasis_private_documents_v1';
+const DOC_BUCKET='oasis-application-documents'; // Bucket privado; acesso validado por RLS no Supabase.
 function openDocDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DOC_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('files'))req.result.createObjectStore('files',{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
-async function saveSelectedDocs(input,category){const files=Array.from(input?.files||[]);const out=[];for(const f of files){if(f.size>8*1024*1024)throw new Error('O arquivo '+f.name+' ultrapassa 8 MB.');if(!['application/pdf','image/jpeg','image/png'].includes(f.type))throw new Error('Formato não permitido: '+f.name+'. Use PDF, JPG ou PNG.')}const d=await openDocDB();for(const f of files){const id=crypto.randomUUID();await new Promise((res,rej)=>{const tx=d.transaction('files','readwrite');tx.objectStore('files').put({id,name:f.name,type:f.type,blob:f});tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});out.push({id,name:f.name,type:f.type,size:f.size,category:category||'Outro'})}d.close();return out}
+function validateDocumentFile(f){if(f.size>8*1024*1024)throw new Error('O arquivo '+f.name+' ultrapassa 8 MB.');if(!['application/pdf','image/jpeg','image/png'].includes(f.type))throw new Error('Formato não permitido: '+f.name+'. Use PDF, JPG ou PNG.')}
+function safeFileName(name){return String(name||'documento').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,100)||'documento'}
+async function uploadDocumentToCloud(file,category,ownerType,ownerId){
+ if(!cloudReady||!currentUser||!currentProfile)throw new Error('A sessão segura não está pronta. Entre novamente no sistema.');
+ if(!['administrador','secretaria'].includes(currentProfile.role))throw new Error('Seu perfil não tem permissão para anexar documentos.');
+ validateDocumentFile(file);
+ const docId=crypto.randomUUID(), ext=file.type==='application/pdf'?'pdf':file.type==='image/jpeg'?'jpg':'png';
+ const path=currentUser.id+'/'+ownerType+'/'+ownerId+'/'+docId+'.'+ext;
+ const {error:upErr}=await supabaseClient.storage.from(DOC_BUCKET).upload(path,file,{contentType:file.type,upsert:false});
+ if(upErr)throw new Error('Falha no envio para a nuvem: '+upErr.message);
+ const row={id:docId,owner_type:ownerType,owner_id:ownerId,document_type:category||'Outro',file_name:file.name,mime_type:file.type,file_size_bytes:file.size,storage_path:path,uploaded_by:currentUser.id};
+ const {error:metaErr}=await supabaseClient.from('student_documents').insert(row);
+ if(metaErr){await supabaseClient.storage.from(DOC_BUCKET).remove([path]);throw new Error('O arquivo chegou ao Storage, mas o registro não foi salvo: '+metaErr.message)}
+ return {id:docId,name:file.name,type:file.type,size:file.size,category:category||'Outro',storagePath:path,cloud:true};
+}
+async function saveDocumentRows(containerId,ownerType,ownerId){
+ const rows=Array.from(document.querySelectorAll('#'+containerId+' .doc-row'));const all=[];
+ try{for(const row of rows){const input=row.querySelector('.doc-file');if(input?.files?.length){const f=input.files[0];all.push(await uploadDocumentToCloud(f,row.querySelector('.doc-kind')?.value,ownerType,ownerId))}}return all}
+ catch(err){const paths=all.map(x=>x.storagePath).filter(Boolean),ids=all.map(x=>x.id);if(ids.length)await supabaseClient.from('student_documents').delete().in('id',ids);if(paths.length)await supabaseClient.storage.from(DOC_BUCKET).remove(paths);throw err}
+}
+async function openStudentDoc(studentIndex,docId){
+ const student=db.students[studentIndex],doc=(student?.documents||[]).find(x=>x.id===docId);if(!doc)return;
+ if(!doc.storagePath){return openLocalDoc(doc.id)}
+ const win=window.open('about:blank','_blank');if(!win){alert('Permita pop-ups para abrir o documento.');return}
+ const {data,error}=await supabaseClient.storage.from(DOC_BUCKET).createSignedUrl(doc.storagePath,60);
+ if(error){win.close();alert('Não foi possível abrir o documento: '+error.message);return}
+ win.opener=null;win.location=data.signedUrl;
+}
+async function openLocalDoc(id){const d=await openDocDB();const item=await new Promise((res,rej)=>{const r=d.transaction('files').objectStore('files').get(id);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});d.close();if(!item){alert('Arquivo antigo não encontrado neste navegador.');return}const url=URL.createObjectURL(item.blob);const a=document.createElement('a');a.href=url;a.download=item.name;a.target='_blank';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+async function migrateLegacyStudentDocs(){
+ if(!cloudReady||!currentUser){alert('Entre no sistema para iniciar a migração.');return}
+ const legacy=[];db.students.forEach((st,i)=>{if(!st.id)st.id=crypto.randomUUID();(st.documents||[]).forEach(doc=>{if(!doc.storagePath)legacy.push({student:st,index:i,doc})})});
+ if(!legacy.length){alert('Não há anexos locais pendentes para migrar neste navegador.');return}
+ if(!confirm('Serão enviados '+legacy.length+' arquivo(s) deste navegador para o Storage privado. Deseja continuar?'))return;
+ const d=await openDocDB();let done=0,failed=[];
+ for(const item of legacy){try{const blobRow=await new Promise((res,rej)=>{const r=d.transaction('files').objectStore('files').get(item.doc.id);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});if(!blobRow?.blob)throw new Error('Arquivo local não encontrado');const migrated=await uploadDocumentToCloud(blobRow.blob,item.doc.category||'Outro','student',item.student.id);item.student.documents=item.student.documents.map(x=>x.id===item.doc.id?migrated:x);done++}catch(e){failed.push(item.doc.name+': '+e.message)}}
+ d.close();persist();alert('Migração concluída: '+done+' de '+legacy.length+' arquivo(s).'+(failed.length?'\nFalhas:\n'+failed.join('\n'):''));
+}
 function addDocumentRow(containerId){
  const box=document.getElementById(containerId);if(!box)return;
  const row=document.createElement('div');row.className='doc-row form';row.style.cssText='border:1px solid var(--line);padding:9px;border-radius:8px;margin:8px 0';
  row.innerHTML=`<div class="field"><label>Tipo</label><select class="doc-kind"><option>RG</option><option>CNH</option><option>CPF</option><option>Comprovante de residência</option><option>Comprovante de renda</option><option>Certidão de nascimento</option><option>Histórico escolar</option><option>Foto 3x4</option><option>Outro</option></select></div><div class="field"><label>Arquivo</label><input class="doc-file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></div><div class="field full"><button type="button" class="btn alt" onclick="this.closest('.doc-row').remove()">Remover esta linha</button></div>`;
  box.appendChild(row);
-}
-async function saveDocumentRows(containerId){
- const rows=Array.from(document.querySelectorAll('#'+containerId+' .doc-row'));const all=[];
- for(const row of rows){const input=row.querySelector('.doc-file');if(input?.files?.length){const docs=await saveSelectedDocs(input,row.querySelector('.doc-kind')?.value);all.push(...docs)}}
- return all;
 }
 async function openLocalDoc(id){const d=await openDocDB();const item=await new Promise((res,rej)=>{const r=d.transaction('files').objectStore('files').get(id);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});d.close();if(!item){alert('Arquivo não encontrado neste navegador.');return}const url=URL.createObjectURL(item.blob);const a=document.createElement('a');a.href=url;a.download=item.name;a.target='_blank';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function copyPublicLink(){const el=$('#publicLink');el.select();navigator.clipboard?.writeText(el.value).then(()=>alert('Link copiado.')).catch(()=>alert('Copie o endereço selecionado.'))}
@@ -231,17 +310,38 @@ function approveApplication(i){if($('#role').value!=='Administrador'){alert('Som
 function requestApplicationFix(i){if($('#role').value!=='Administrador')return;const a=db.applications[i];if(!a)return;const note=prompt('Descreva o que o candidato precisa corrigir:');if(note===null)return;a.status='Correção solicitada';a.adminNote=note;persist()}
 function rejectApplication(i){if($('#role').value!=='Administrador')return;const a=db.applications[i];if(!a||!confirm('Confirma rejeitar esta inscrição?'))return;a.status='Rejeitada';persist()}
 
-function toggleUser(i){
- if($('#role').value!=='Administrador'){alert('Somente o Administrador pode alterar usuários.');return}
- const u=db.users[i];if(!u)return;
- u.status=u.status==='Ativo'?'Bloqueado':'Ativo';persist();
+async function adminUsersCall(payload){
+ const {data,error}=await supabaseClient.functions.invoke('oasis-admin-users',{body:payload});
+ if(error)throw new Error(error.message||'Falha na comunicação com o servidor.');
+ if(data?.error)throw new Error(data.error);
+ return data;
 }
-function deleteUser(i){
- if($('#role').value!=='Administrador'){alert('Somente o Administrador pode excluir usuários.');return}
- const u=db.users[i];if(!u)return;
- if(!confirm('Excluir o cadastro local de '+u.name+'? Isso não revoga uma conta no servidor.'))return;
- db.users.splice(i,1);persist();
+async function loadAdminUsers(){
+ const target=$('#adminUsersList');if(!target)return;target.textContent='Carregando contas do servidor...';
+ try{const data=await adminUsersCall({action:'list'});const users=data.users||[];
+ target.innerHTML=`<table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>${users.map(u=>`<tr><td>${esc(u.full_name||'—')}</td><td>${esc(u.email)}</td><td><select id="role-${u.id}" aria-label="Perfil de ${esc(u.full_name)}"><option value="administrador" ${u.role==='administrador'?'selected':''}>Administrador</option><option value="secretaria" ${u.role==='secretaria'?'selected':''}>Secretaria</option><option value="professor" ${u.role==='professor'?'selected':''}>Professor</option></select><button class="btn alt" onclick="setOasisUserRole('${u.id}')">Salvar perfil</button></td><td>${u.active?'Ativo':'Bloqueado / pendente'}</td><td>${u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString('pt-BR'):'Nunca acessou'}</td><td><button class="btn alt" onclick="setOasisUserActive('${u.id}',${!u.active})">${u.active?'Bloquear':'Ativar'}</button> <button class="btn" style="background:#a4262c" onclick="deleteOasisUser('${u.id}','${esc(u.email)}')">Excluir</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Nenhuma conta encontrada.</td></tr>'}</tbody></table>`;
+ }catch(e){target.innerHTML='<div class="notice">Não foi possível carregar os usuários: '+esc(e.message)+'</div>'}
 }
+async function setOasisUserActive(userId,active){if(!confirm(active?'Ativar esta conta?':'Bloquear esta conta?'))return;try{await adminUsersCall({action:'set_active',user_id:userId,active});await loadAdminUsers()}catch(e){alert(e.message)}}
+async function setOasisUserRole(userId){const role=$('#role-'+userId)?.value;if(!role)return;try{await adminUsersCall({action:'set_role',user_id:userId,role});await loadAdminUsers()}catch(e){alert(e.message)}}
+async function deleteOasisUser(userId,email){if(!confirm('Excluir definitivamente a conta '+email+' do Supabase Auth?'))return;try{await adminUsersCall({action:'delete',user_id:userId});await loadAdminUsers()}catch(e){alert(e.message)}}
+async function loadClassesPage(){
+ const status=$('#classStatus'),courseSel=$('#classCourse'),teacherSel=$('#classTeacher'),list=$('#classesList');if(!courseSel||!teacherSel||!list)return;
+ try{
+  const [{data:courses,error:ce},{data:profiles,error:pe},{data:classes,error:cl}]=await Promise.all([
+   supabaseClient.from('courses').select('id,name').order('name'),
+   supabaseClient.from('profiles').select('id,full_name,role,active').eq('role','professor').order('full_name'),
+   supabaseClient.from('classes').select('id,name,schedule,capacity,teacher_id,course_id,courses(name)').order('name')
+  ]);
+  if(ce)throw ce;if(pe)throw pe;if(cl)throw cl;
+  courseSel.innerHTML=(courses||[]).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  teacherSel.innerHTML='<option value="">Sem professor atribuído</option>'+(profiles||[]).map(t=>`<option value="${t.id}">${esc(t.full_name||'Professor')} ${t.active?'':'(inativo)'}</option>`).join('');
+  list.innerHTML=`<table><thead><tr><th>Turma</th><th>Curso</th><th>Horário</th><th>Vagas</th><th>Professor</th><th>Ações</th></tr></thead><tbody>${(classes||[]).map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.courses?.name||'—')}</td><td>${esc(c.schedule||'—')}</td><td>${c.capacity}</td><td><select id="teacher-${c.id}"><option value="">Sem professor</option>${(profiles||[]).map(t=>`<option value="${t.id}" ${c.teacher_id===t.id?'selected':''}>${esc(t.full_name||'Professor')}</option>`).join('')}</select></td><td><button class="btn alt" onclick="saveClassTeacher('${c.id}')">Salvar professor</button> <button class="btn" style="background:#a4262c" onclick="deleteOasisClass('${c.id}')">Excluir</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Nenhuma turma cadastrada.</td></tr>'}</tbody></table>`;
+  $('#classForm').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));try{const {error}=await supabaseClient.from('classes').insert({course_id:f.course_id,name:f.name.trim(),schedule:f.schedule||null,capacity:Number(f.capacity||0),teacher_id:f.teacher_id||null});if(error)throw error;status.textContent='Turma cadastrada.';e.target.reset();await loadClassesPage()}catch(err){status.textContent='Falha ao cadastrar: '+err.message}};
+ }catch(e){list.innerHTML='<div class="notice">Falha ao carregar turmas: '+esc(e.message)+'</div>'}
+}
+async function saveClassTeacher(classId){const teacher_id=$('#teacher-'+classId)?.value||null;try{const {error}=await supabaseClient.from('classes').update({teacher_id}).eq('id',classId);if(error)throw error;alert('Professor atribuído à turma. O acesso docente ainda depende da liberação do módulo acadêmico.');await loadClassesPage()}catch(e){alert('Não foi possível salvar a atribuição: '+e.message)}}
+async function deleteOasisClass(classId){if(!confirm('Excluir esta turma?'))return;try{const {error}=await supabaseClient.from('classes').delete().eq('id',classId);if(error)throw error;await loadClassesPage()}catch(e){alert('Não foi possível excluir a turma: '+e.message)}}
 
 function resetLayout(){db.appSettings={schoolName:'OÁSIS CURSOS-THE',subtitle:'Sistema de Gestão Escolar',primary:'#245f9e',navy:'#142b49',theme:'light',fontSize:'15',radius:'13'};persist()}
 function addTurmaLimit(){const t=(document.getElementById('newTurmaName').value||'').trim();const n=Number(document.getElementById('newTurmaLimit').value);if(!t||!Number.isInteger(n)||n<1){alert('Informe o nome da turma e um limite válido.');return}if(db.turmaLimits[t]!==undefined){alert('Essa turma já possui limite cadastrado.');return}db.turmaLimits[t]=n;persist()}
@@ -285,11 +385,11 @@ function showTermsIfNeeded(){
  }
 }
 async function loadCloudState(){
- const {data,error}=await supabaseClient.from('oasis_app_state').select('payload').eq('state_key','main').maybeSingle();
+ const {data,error}=await supabaseClient.from('oasis_app_state').select('payload,updated_at').eq('state_key','main').maybeSingle();
  if(error)throw error;
- if(data?.payload){db={...db,...data.payload};db.applications=db.applications||[];db.users=db.users||[];db.turmaLimits=db.turmaLimits||{};db.appSettings=db.appSettings||{schoolName:'OÁSIS CURSOS-THE',subtitle:'Sistema de Gestão Escolar',primary:'#245f9e',navy:'#142b49',theme:'light',fontSize:'15',radius:'13'};localStorage.setItem(K,JSON.stringify(db));}
- else {const {error:seedError}=await supabaseClient.from('oasis_app_state').insert({state_key:'main',payload:db,updated_by:currentUser.id});if(seedError)throw seedError;}
- cloudReady=true;setCloudStatus('Conectado e sincronizado');
+ if(data?.payload){normalizeCloudPayload(data.payload);lastCloudUpdatedAt=data.updated_at;localStorage.setItem(K,JSON.stringify(db));}
+ else {const {data:seed,error:seedError}=await supabaseClient.from('oasis_app_state').insert({state_key:'main',payload:db,updated_by:currentUser.id}).select('updated_at').single();if(seedError)throw seedError;lastCloudUpdatedAt=seed.updated_at;}
+ cloudReady=true;startRealtimeSync();setCloudStatus('Conectado • sincronização em tempo real');
 }
 async function finishLogin(session){
  currentUser=session.user;
@@ -303,7 +403,7 @@ async function finishLogin(session){
  await loadCloudState();applyAppSettings();roleChange();render();showTermsIfNeeded();
 }
 document.getElementById('authForm').addEventListener('submit',async e=>{e.preventDefault();const msg=document.getElementById('authMsg');msg.textContent='Verificando acesso...';const {data,error}=await supabaseClient.auth.signInWithPassword({email:document.getElementById('authEmail').value.trim(),password:document.getElementById('authPassword').value});if(error){msg.textContent='Não foi possível entrar: '+error.message;return}try{await finishLogin(data.session)}catch(err){await supabaseClient.auth.signOut();msg.textContent=err.message||'Falha ao carregar o perfil.';document.getElementById('authGate').style.display='flex'}});
-async function logout(){cloudReady=false;await supabaseClient.auth.signOut();currentUser=null;currentProfile=null;document.getElementById('authGate').style.display='flex';setCloudStatus('Sessão encerrada')}
+async function logout(){cloudReady=false;cloudConflict=false;lastCloudUpdatedAt=null;pendingCloudPayloads=[];pendingCloudWrites=0;if(realtimeChannel){await supabaseClient.removeChannel(realtimeChannel);realtimeChannel=null}await supabaseClient.auth.signOut();currentUser=null;currentProfile=null;document.getElementById('reloadCloudBtn').style.display='none';document.getElementById('authGate').style.display='flex';setCloudStatus('Sessão encerrada')}
 (async()=>{try{const {data}=await supabaseClient.auth.getSession();if(data.session)await finishLogin(data.session);else setCloudStatus('Aguardando login')}catch(err){setCloudStatus('Falha na conexão',true);document.getElementById('authMsg').textContent=err.message||'Não foi possível conectar ao Supabase.'}})();
 
 </script></body></html>
