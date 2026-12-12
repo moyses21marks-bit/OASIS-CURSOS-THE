@@ -482,8 +482,13 @@ async function finishLogin(session){
  currentProfile=profile;
  const roleMap={administrador:'Administrador',secretaria:'Secretaria',professor:'Professor'};
  document.getElementById('role').value=roleMap[profile.role]||'Professor';
- msg.textContent='Perfil validado. Carregando dados compartilhados...';
- await loadCloudState();
+ if(profile.role==='professor'){
+  cloudReady=false;
+  setCloudStatus('Conectado • área do professor');
+ }else{
+  msg.textContent='Perfil validado. Carregando dados compartilhados...';
+  await loadCloudState();
+ }
  applyAppSettings();roleChange();render();
  document.getElementById('authGate').style.display='none';
  msg.textContent='';
