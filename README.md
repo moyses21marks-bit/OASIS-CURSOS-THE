@@ -1,41 +1,43 @@
-# OÁSIS CURSOS-THE — Beta 2.1
+# OÁSIS CURSOS-THE — Beta 2.2
 
-Aplicativo web estático em evolução para gestão escolar, com Supabase como backend.
+Sistema web de gestão escolar, com autenticação e backend Supabase.
 
-## Repositório
-- GitHub: https://github.com/moyses21marks-bit/OASIS-CURSOS-THE
-- Branch: `main`
-- Entrada do GitHub Pages: `index.html`
+## Repositório e infraestrutura
+- Código: https://github.com/moyses21marks-bit/OASIS-CURSOS-THE
+- Branch principal: `main`
+- Backend: Supabase, projeto `cadutltjbngvahywqgvw` (South America)
+- Site: publicação automática por GitHub Actions / GitHub Pages.
+- A URL pública prevista é `https://moyses21marks-bit.github.io/OASIS-CURSOS-THE/`; confirme o primeiro deploy em Settings → Pages e no histórico de Actions.
 
-## Infraestrutura verificada
-- Projeto Supabase `OASIS-CURSOS-THE`: ativo e saudável (região South America).
-- Autenticação Supabase Auth integrada ao frontend.
-- Estado administrativo compartilhado com controle de concorrência otimista e atualização Realtime.
-- Bucket privado de documentos e metadados em `student_documents`.
-- Edge Function `oasis-admin-users` ativa para administração de contas.
-- Estrutura de turmas, atribuição de professores e políticas RLS instaladas.
-- Migration `oasis_beta_2_1_foreign_key_indexes` aplicada.
+## Funcionalidades integradas nesta versão
+- Login com Supabase Auth e perfis de acesso.
+- Estado administrativo compartilhado e sincronização Realtime com detecção de conflito.
+- Administração de usuários via Edge Function protegida por JWT e checagem de perfil administrador.
+- Pré-inscrição pública via Edge Function, validação de campos e anexos PDF/JPG/PNG.
+- Documentos em bucket privado `oasis-application-documents`, com links temporários assinados para equipe autorizada.
+- Análise de inscrições no servidor e conversão para matrícula.
+- Aceite dos termos registrado em `terms_acceptances` por usuário e versão.
+- Painel docente com turmas atribuídas, frequência, notas e planos de aula, protegido por RLS.
+- Workflow de validação e workflow de publicação Pages.
 
-## Publicação GitHub Pages
-Em **Settings → Pages**, configure **Deploy from a branch**, branch `main`, pasta `/(root)`. A publicação ainda precisa ser confirmada no próprio GitHub Pages; o envio de commits, sozinho, não comprova que o site está publicado.
+## Publicação
+O workflow `.github/workflows/deploy-pages.yml` tenta habilitar e publicar o site automaticamente após push. Verifique **Actions** para o resultado do deploy. Se a organização/repositório bloquear Pages ou exigir configuração manual, em **Settings → Pages → Build and deployment** selecione **GitHub Actions**.
 
-Depois de obter a URL publicada, configure-a em Supabase **Authentication → URL Configuration** como Site URL e Redirect URL.
+## Configuração Supabase
+- Configure Authentication → URL Configuration com a URL efetivamente publicada como Site URL e Redirect URLs.
+- Configure SMTP de produção para convites e recuperação de senha.
+- Habilite **Leaked Password Protection** em Authentication → Password Security.
+- Mantenha o bucket de documentos privado.
+- Não coloque chaves `service_role` ou `sb_secret` no frontend.
 
-## Limitações conhecidas — não usar ainda como produção
-1. O formulário de pré-inscrição pública está deliberadamente bloqueado. A função visual antiga grava no navegador e não é um fluxo seguro de inscrição online.
-2. O perfil Professor continua bloqueado no login, apesar de a base possuir atribuição de turmas e políticas RLS. O módulo docente precisa ser implementado e homologado antes de liberar esse perfil.
-3. Os cadastros acadêmicos ainda usam o estado JSON compartilhado da aplicação em vez de todas as telas operarem diretamente nas tabelas relacionais. O controle de concorrência evita sobrescritas silenciosas, mas exige revisão de conflitos.
-4. O aceite dos Termos de Uso ainda é registrado apenas no navegador, não no servidor por usuário.
-5. É necessário testar login real, convite por e-mail/SMTP, permissões por perfil, upload/download de documentos, sincronização em dois navegadores e restauração de sessão.
-6. O Supabase reporta **Leaked Password Protection Disabled**. Habilite a proteção contra senhas comprometidas no painel Auth antes de produção.
+## Homologação / limitações
+- O código passou por verificação sintática JavaScript. Isso não substitui teste de navegador com contas reais.
+- O envio público e os fluxos de revisão foram implementados, mas ainda precisam de testes ponta a ponta com dados fictícios e confirmação de e-mail/SMTP.
+- O módulo docente está limitado às turmas atribuídas; valide com uma conta Professor real e turmas associadas.
+- O registro de aceite depende de sessão autenticada e deve ser testado em mais de um dispositivo.
+- O Supabase ainda reporta o alerta **Leaked Password Protection Disabled**.
+- Antes de dados reais, executar testes de upload/visualização, permissões RLS, concorrência entre dois navegadores, recuperação de senha e backup/restauração.
+- Não use dados pessoais reais até todos os testes de homologação passarem.
 
-## Segurança
-- A chave `sb_publishable` no frontend é uma chave pública apropriada para cliente; nunca colocar `service_role` ou `sb_secret` no HTML.
-- O bucket de documentos deve permanecer privado.
-- Não cadastrar documentos pessoais reais nem divulgar o formulário até concluir a homologação.
-- Faça backup antes de alterações administrativas ou migrações de dados.
-
-## Verificação técnica desta versão
-- Script JavaScript inline validado com `node --check`.
-- Estrutura do banco e migrations consultadas no Supabase.
-- Auditoria Supabase sem alertas críticos retornados; permanece o alerta de proteção de senha comprometida.
+## Documentos
+Limites atuais do envio público: até 8 arquivos por pré-inscrição; PDF, JPEG ou PNG; 8 MB por arquivo. Os arquivos são armazenados em bucket privado.
