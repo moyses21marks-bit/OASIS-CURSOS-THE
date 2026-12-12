@@ -366,7 +366,7 @@ async function deleteOasisClass(classId){if(!confirm('Excluir esta turma?'))retu
 async function loadTeacherDashboard(){
  const target=$('#teacherWorkspace');if(!target)return;
  try{
-  const {data:classes,error}=await supabaseClient.from('classes').select('id,name,schedule,courses(name)').eq('teacher_id',currentUser.id).order('name');if(error)throw error;
+  const {data:classes,error}=await supabaseClient.from('classes').select('id,name,schedule,course_id,courses(name)').eq('teacher_id',currentUser.id).order('name');if(error)throw error;
   if(!classes?.length){target.innerHTML='<p>Você ainda não possui turmas atribuídas. Solicite à administração a atribuição de uma turma.</p>';return}
   let out='';
   for(const c of classes){
@@ -377,7 +377,7 @@ async function loadTeacherDashboard(){
  }catch(e){target.innerHTML='<div class="notice">Não foi possível carregar suas turmas: '+esc(e.message)+'</div>'}
 }
 async function teacherSaveAttendance(classId,studentId){
- try{const present=$('#att-'+studentId).value==='true';const {error}=await supabaseClient.from('attendance').upsert({student_id:studentId,class_id:classId,lesson_date:new Date().toISOString().slice(0,10),present,recorded_by:currentUser.id},{onConflict:'student_id,class_id,lesson_date'});if(error)throw error;alert('Frequência registrada.')}catch(e){alert('Falha ao salvar frequência: '+e.message)}
+ try{const present=$('#att-'+studentId).value==='true';const {error}=await supabaseClient.from('attendance').upsert({student_id:studentId,class_id:classId,lesson_date:new Date().toISOString().slice(0,10),present,recorded_by:currentUser.id},{onConflict:'student_id,lesson_date'});if(error)throw error;alert('Frequência registrada.')}catch(e){alert('Falha ao salvar frequência: '+e.message)}
 }
 async function teacherSaveGrade(classId,studentId){
  try{const score=Number($('#grade-'+studentId).value);if(!Number.isFinite(score)||score<0||score>100)throw new Error('Informe uma nota entre 0 e 100.');const {data:st,error:se}=await supabaseClient.from('students').select('course_id').eq('id',studentId).single();if(se)throw se;const {error}=await supabaseClient.from('grades').insert({student_id:studentId,course_id:st.course_id,assessment:'Avaliação',score,recorded_by:currentUser.id});if(error)throw error;$('#grade-'+studentId).value='';alert('Nota registrada.')}catch(e){alert('Falha ao salvar nota: '+e.message)}
