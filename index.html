@@ -417,14 +417,14 @@ async function acceptTerms(){
  try{const {error}=await supabaseClient.from('terms_acceptances').upsert({user_id:currentUser.id,terms_version:TERMS_VERSION},{onConflict:'user_id,terms_version'});if(error)throw error;localStorage.setItem(TERMS_KEY,JSON.stringify(record));document.getElementById('termsGate').style.display='none';}
  catch(e){alert('Não foi possível registrar seu aceite no servidor: '+e.message);}
 }
-function showTermsIfNeeded(){
- if(PUBLIC_MODE)return;
- let accepted=null;
- try{accepted=JSON.parse(localStorage.getItem(TERMS_KEY)||'null')}catch(e){}
- if(!accepted || accepted.version!==TERMS_VERSION){
+async function showTermsIfNeeded(){
+ if(PUBLIC_MODE||!currentUser)return;
+ try{
+  const {data,error}=await supabaseClient.from('terms_acceptances').select('id').eq('user_id',currentUser.id).eq('terms_version',TERMS_VERSION).maybeSingle();
   const gate=document.getElementById('termsGate');
-  if(gate)gate.style.display='flex';
- }
+  if(error||!data){if(gate)gate.style.display='flex';}
+  else if(gate)gate.style.display='none';
+ }catch(e){const gate=document.getElementById('termsGate');if(gate)gate.style.display='flex'}
 }
 async function loadCloudState(){
  const {data,error}=await supabaseClient.from('oasis_app_state').select('payload,updated_at').eq('state_key','main').maybeSingle();
