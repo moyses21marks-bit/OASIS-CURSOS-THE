@@ -1,4 +1,12 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OÁSIS CURSOS-THE</title>
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#142b49">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="OÁSIS">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg"><title>OÁSIS CURSOS-THE</title>
 <style>
 :root{--b:#245f9e;--n:#142b49;--bg:#f3f6fa;--line:#e2e8f0}*{box-sizing:border-box}body{margin:0;font:15px Arial;background:var(--bg);color:#202b3c}header{background:linear-gradient(110deg,var(--n),var(--b));color:white;padding:20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.brand{font-size:21px;font-weight:bold}.brand small{display:block;font-size:11px;font-weight:normal;margin-top:5px}select,input,textarea{font:inherit;padding:10px;border:1px solid #ccd6e2;border-radius:8px;width:100%;background:white}header select{width:auto}
 body.dark{--bg:#111827;--line:#344154;--surface:#1f2937;color:#e5e7eb}
@@ -17,7 +25,7 @@ body.dark .notice{background:#3b321e;border-color:#65552a;color:#f5dfa2}.layout{
 #cloudStatus{font-size:12px;color:#dbeafe;margin-left:auto}#logoutBtn{background:#fff;color:#142b49;border:0;border-radius:7px;padding:8px 12px;cursor:pointer}
 </style><body>
 <div id="authGate"><div id="authCard"><h1>OÁSIS CURSOS-THE</h1><p>Entre com sua conta autorizada para acessar o sistema.</p><form id="authForm"><label>E-mail</label><input id="authEmail" type="email" autocomplete="username" required><label>Senha</label><input id="authPassword" type="password" autocomplete="current-password" required><button class="btn" style="width:100%;margin-top:18px">Entrar</button></form><div id="authMsg"></div><small>Use a conta cadastrada no Supabase Auth. O perfil precisa estar ativo.</small></div></div>
-<header><div class="brand">OÁSIS CURSOS-THE<small>Sistema de Gestão Escolar • Beta 2.2 — gestão conectada</small></div><span id="cloudStatus">Conectando...</span><button id="reloadCloudBtn" class="btn alt" style="display:none" onclick="reloadCloudState()">Atualizar dados</button><button id="logoutBtn" onclick="logout()">Sair</button><select id="role" onchange="roleChange()" style="display:none"><option>Administrador</option><option>Secretaria</option><option>Professor</option></select></header>
+<header><div class="brand">OÁSIS CURSOS-THE<small>Sistema de Gestão Escolar • Beta 2.2 — gestão conectada</small></div><span id="cloudStatus">Conectando...</span><button id="reloadCloudBtn" class="btn alt" style="display:none" onclick="reloadCloudState()">Atualizar dados</button><button id="logoutBtn" onclick="logout()">Sair</button><select id="role" onchange="roleChange()" style="display:none"><option>Administrador</option><option>Secretaria</option><option>Professor</option></select><button id="installAppBtn" class="btn" style="display:none" type="button">＋ Instalar aplicativo</button></header>
 <div class="layout"><nav id="nav">
 <button class="active" data-p="home" onclick="go('home')">▦ Visão geral</button><button data-p="users" onclick="go('users')">♙ Gerenciamento de usuários</button><button data-p="students" onclick="go('students')">♙ Alunos e matrículas</button><button data-p="applications" onclick="go('applications')">☷ Inscrições online</button><button data-p="courses" onclick="go('courses')">▤ Cursos</button><button data-p="classes" onclick="go('classes')">▦ Turmas e professores</button><button data-p="attendance" onclick="go('attendance')">✓ Frequência</button><button data-p="grades" onclick="go('grades')">✎ Notas</button><button data-p="plans" onclick="go('plans')">▣ Planos de aula</button><button data-p="reports" onclick="go('reports')">▥ Relatórios</button><button data-p="settings" onclick="go('settings')">⚙ Personalizar layout</button>
 </nav><main id="app"></main></div>
@@ -404,7 +412,25 @@ function printDocument(title,body){const w=window.open('','_blank');if(!w){alert
 #termsGate .termsBtn:disabled{opacity:.45;cursor:not-allowed}
 #termsGate .termsNote{font-size:12px;color:#6b7280}
 </style>
-</head><body><h1>OÁSIS CURSOS-THE</h1><div class="meta">${title} • Emitido em ${new Date().toLocaleDateString('pt-BR')}</div>${body}<div class="foot">Documento de acompanhamento escolar. As observações são indicadores pedagógicos e devem ser analisadas pela equipe responsável.</div><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()}
+</head><body><h1>OÁSIS CURSOS-THE</h1><div class="meta">${title} • Emitido em ${new Date().toLocaleDateString('pt-BR')}</div>${body}<div class="foot">Documento de acompanhamento escolar. As observações são indicadores pedagógicos e devem ser analisadas pela equipe responsável.</div><script>window.onload=()=>window.print()<\/script><script>
+(()=> {
+ let installPrompt=null;
+ const btn=document.getElementById('installAppBtn');
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault(); installPrompt=event; if(btn) btn.style.display='inline-block';
+ });
+ if(btn) btn.addEventListener('click',async()=>{
+  if(!installPrompt){alert('Para instalar: abra o menu do navegador e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.');return;}
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt=null; btn.style.display='none';
+ });
+ window.addEventListener('appinstalled',()=>{if(btn)btn.style.display='none';});
+ if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.error('Falha ao ativar suporte offline:',err)));
+ }
+})();
+</script></body></html>`);w.document.close()}
 function printTurma(encoded){const turma=decodeURIComponent(encoded);const alunos=db.students.filter(st=>(st.group||'').trim()===turma);const now=new Date(),sem=(now.getMonth()<6?1:2)+'º semestre de '+now.getFullYear();const rows=alunos.map(st=>{const faltas=db.attendance.filter(a=>a.student===st.name&&a.status==='Falta'&&a.date&&new Date(a.date+'T12:00:00').getFullYear()===now.getFullYear()&&(now.getMonth()<6?new Date(a.date+'T12:00:00').getMonth()<6:new Date(a.date+'T12:00:00').getMonth()>=6)).length;const notas=db.grades.filter(g=>g.student===st.name&&(!g.date||(new Date(g.date+'T12:00:00').getFullYear()===now.getFullYear()&&(now.getMonth()<6?new Date(g.date+'T12:00:00').getMonth()<6:new Date(g.date+'T12:00:00').getMonth()>=6)))).map(g=>Number(g.grade)).filter(Number.isFinite);const media=notas.length?(notas.reduce((a,b)=>a+b,0)/notas.length).toFixed(1):'—';const status=faltas>3||(media!=='—'&&Number(media)<7)?'CRÍTICO':faltas===3?'ATENÇÃO':media==='—'?'SEM NOTAS':'ADEQUADO';return `<tr><td>${esc(st.name)}</td><td>${esc(st.course)}</td><td>${faltas} / 3</td><td>${media}</td><td>${status}</td><td>${esc(st.phone||'')}</td></tr>`}).join('');const limite=Number(db.turmaLimits[turma]||0);printDocument('Relatório da turma: '+esc(turma),`<h2>Relatório por turma — ${esc(turma)}</h2><p>Período: ${sem} | Alunos: ${alunos.length} | Limite: ${limite||'Não definido'} | Vagas restantes: ${limite?Math.max(0,limite-alunos.length):'Não definido'}</p><table><tr><th>Aluno</th><th>Curso</th><th>Faltas</th><th>Média</th><th>Situação</th><th>Telefone</th></tr>${rows||'<tr><td colspan="6">Nenhum aluno nesta turma.</td></tr>'}</table>`)}
 function printAluno(encoded){const name=decodeURIComponent(encoded);const st=db.students.find(x=>x.name===name);if(!st)return;const now=new Date(),sem=(now.getMonth()<6?1:2)+'º semestre de '+now.getFullYear();const att=db.attendance.filter(a=>a.student===name);const grades=db.grades.filter(g=>g.student===name);const faltas=att.filter(a=>a.status==='Falta'&&a.date&&new Date(a.date+'T12:00:00').getFullYear()===now.getFullYear()&&(now.getMonth()<6?new Date(a.date+'T12:00:00').getMonth()<6:new Date(a.date+'T12:00:00').getMonth()>=6)).length;const ns=grades.map(g=>Number(g.grade)).filter(Number.isFinite);const media=ns.length?(ns.reduce((a,b)=>a+b,0)/ns.length).toFixed(1):'—';const status=faltas>3||(media!=='—'&&Number(media)<7)?'CRÍTICO':faltas===3?'ATENÇÃO':media==='—'?'SEM NOTAS':'DESEMPENHO ADEQUADO';printDocument('Relatório individual: '+esc(name),`<h2>Relatório individual do aluno</h2><p><b>Nome:</b> ${esc(st.name)}<br><b>Documento:</b> ${esc(st.doc||'—')}<br><b>Telefone:</b> ${esc(st.phone||'—')}<br><b>Curso:</b> ${esc(st.course||'—')}<br><b>Turma:</b> ${esc(st.group||'—')}<br><b>Período:</b> ${sem}</p><p><b>Faltas no semestre:</b> ${faltas} / 3<br><b>Média:</b> ${media}<br><b>Situação:</b> ${status}<br><b>Observações da matrícula:</b> ${esc(st.notes||'Nenhuma')}</p><h2>Notas e avaliações</h2><table><tr><th>Avaliação</th><th>Nota</th><th>Data</th></tr>${grades.map(g=>`<tr><td>${esc(g.assessment)}</td><td>${esc(g.grade)}</td><td>${esc(g.date||'—')}</td></tr>`).join('')||'<tr><td colspan="3">Nenhuma nota lançada.</td></tr>'}</table><h2>Frequência</h2><table><tr><th>Data</th><th>Turma</th><th>Situação</th></tr>${att.map(a=>`<tr><td>${esc(a.date||'—')}</td><td>${esc(a.group||st.group||'—')}</td><td>${esc(a.status)}</td></tr>`).join('')||'<tr><td colspan="3">Nenhum registro de frequência.</td></tr>'}</table>`)}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='backup-oasis-cursos-the.json';a.click();URL.revokeObjectURL(a.href)}
