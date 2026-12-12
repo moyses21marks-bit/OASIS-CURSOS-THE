@@ -387,7 +387,7 @@ function printAluno(encoded){const name=decodeURIComponent(encoded);const st=db.
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='backup-oasis-cursos-the.json';a.click();URL.revokeObjectURL(a.href)}
 const TERMS_VERSION='1.0';
 const TERMS_KEY='oasis_terms_acceptance_v1';
-function acceptTerms(){
+async function acceptTerms(){
  const check=document.getElementById('termsCheck');
  if(!check || !check.checked)return;
  const record={version:TERMS_VERSION,acceptedAt:new Date().toISOString(),scope:'servidor'};
