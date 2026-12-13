@@ -24,3 +24,13 @@ https://moyses21marks-bit.github.io/OASIS-CURSOS-THE/
 O aplicativo não processa pagamentos, cobranças, assinaturas ou reembolsos. Atualmente não utiliza pixels publicitários nem analytics comportamental. Os formulários de pré-inscrição registram a ciência do Aviso de Privacidade; para menores de 18 anos, exigem os dados e a confirmação do responsável legal.
 
 Não publique neste repositório dados pessoais, documentos de alunos, credenciais, tokens privados ou cópias de segurança. O código público não deve conter dados operacionais ou documentos internos de alunos.
+
+
+## Release notes — login and security
+
+- Tela de autenticação OÁSIS redesenhada para desktop e dispositivos móveis.
+- Login, recuperação de senha, ativação de convite e autenticação Supabase preservados.
+- A opção de lembrar acesso armazena somente o e-mail e somente após login bem-sucedido.
+- A chave privilegiada do Supabase não pode ser incluída no cliente público; operações administrativas permanecem em Edge Functions autenticadas.
+- Os documentos pessoais permanecem em bucket privado, com acesso condicionado por perfil e políticas RLS.
+- O pipeline executa verificações de estrutura, sintaxe JavaScript, IDs duplicados e ausência de chaves privilegiadas no HTML público.
