@@ -38,4 +38,5 @@ const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]).
 const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
 assert.deepEqual([...new Set(duplicates)], [], 'Duplicate static HTML IDs found');
 
+assert.ok(!/SUPABASE_SERVICE_ROLE_KEY|sb_secret_|service_role/i.test(html), 'A privileged Supabase key/reference must never appear in the public client');
 console.log('OASIS smoke checks passed.');
