@@ -45,31 +45,72 @@ body.dark .notice{background:#3b321e;border-color:#65552a;color:#f5dfa2}.layout{
 #authCard .legalLinks{border-top:1px solid #edf1f5;padding-top:17px;margin:23px 0 0;font-size:11px;text-align:center}
 #cloudStatus{font-size:12px;color:#dbeafe;margin-left:auto}#logoutBtn{background:#fff;color:#142b49;border:0;border-radius:7px;padding:8px 12px;cursor:pointer}
 @media(max-width:520px){#authGate{padding:15px}#authCard{padding:32px 24px 24px;border-radius:18px}#authCard h1{font-size:24px}}
+</style>
+<style id="oasis-login-refresh">
+#authGate.oasis-login{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:26px;overflow:auto;background:radial-gradient(ellipse at 18% 18%,#1b5680 0,transparent 34%),radial-gradient(ellipse at 88% 82%,#163e65 0,transparent 35%),linear-gradient(135deg,#061629 0%,#0b2039 48%,#102e4d 100%)}
+.oasis-login .login-atmosphere{position:fixed;inset:0;overflow:hidden;pointer-events:none;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(to bottom,transparent,#000 25%,#000 80%,transparent)}
+.oasis-login .login-orbit{position:absolute;border:1px solid #83c9e51c;border-radius:50%;transform:rotate(-25deg)}
+.oasis-login .orbit-one{width:760px;height:310px;right:-220px;top:8%;box-shadow:0 0 80px #2e8fc51a}
+.oasis-login .orbit-two{width:620px;height:260px;left:-240px;bottom:4%}
+.oasis-login .login-glow{position:absolute;width:340px;height:340px;border-radius:50%;background:#168ac51c;filter:blur(70px);left:12%;top:18%}
+.oasis-login .login-techline{position:absolute;width:1px;height:70%;right:13%;top:15%;background:linear-gradient(transparent,#5cb8dc55,transparent)}
+#authCard.login-card{position:relative;width:min(490px,100%);padding:38px 42px 25px;border:1px solid #b9d9ed38;border-radius:23px;background:linear-gradient(145deg,#102b47f2,#0a1d33f5);color:#f5f9ff;box-shadow:0 28px 100px #0008, inset 0 1px #ffffff18;backdrop-filter:blur(18px)}
+#authCard.login-card:before{display:none}
+.login-brand{display:flex;align-items:center;gap:14px;margin-bottom:30px}
+.login-logo{width:58px;height:58px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#f8fbff,#d8eaf5);box-shadow:0 8px 25px #0003}
+.login-logo img{width:45px;height:45px;object-fit:contain}
+.brand-kicker{font-size:16px;font-weight:900;letter-spacing:2.2px;color:#f4f8ff}.brand-kicker span{color:#e9b75b}
+.brand-subtitle{font-size:9px;letter-spacing:1.35px;color:#a9bfd2;margin-top:5px}
+.login-eyebrow{font-size:9px;font-weight:800;letter-spacing:2px;color:#e6b85e;margin-bottom:10px}
+#authCard.login-card h1{color:#fff;font-size:29px;letter-spacing:-.7px;margin:0 0 9px}
+#authCard.login-card .login-intro{color:#b6c9da;font-size:13px;line-height:1.6;margin:0 0 23px}
+#authCard.login-card label{display:block;color:#d5e2ed;font-size:10px;font-weight:800;letter-spacing:1.25px;margin:16px 0 8px}
+.login-input-wrap{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 13px;border:1px solid #8da9c238;border-radius:11px;background:#06172a99;transition:.2s}
+.login-input-wrap:focus-within{border-color:#52b7df;box-shadow:0 0 0 3px #52b7df20}
+.login-input-wrap .input-symbol{color:#80b9d5;font-size:17px;width:18px;text-align:center}
+#authCard.login-card .login-input-wrap input{min-width:0;min-height:48px;padding:10px 0;border:0!important;outline:0;background:transparent!important;color:#fff!important;box-shadow:none!important;font-size:14px}
+#authCard.login-card .login-input-wrap input::placeholder{color:#7891a8}
+#authCard.login-card .login-submit{width:100%;display:flex;align-items:center;justify-content:center;gap:14px;margin-top:23px;min-height:51px;border-radius:11px;background:linear-gradient(100deg,#1679b3,#269fd0);box-shadow:0 9px 25px #0878b34a;color:white;font-size:13px;letter-spacing:.35px}
+#authCard.login-card .login-submit span{font-size:19px}
+#authCard.login-card .login-forgot{display:block;margin:14px auto 0;padding:7px;background:transparent;border:0;color:#8bc9e7;font-size:12px;font-weight:600;cursor:pointer}
+#authCard.login-card #authMsg{min-height:20px;margin:12px 0 0;color:#ffd0d0;font-size:12px}
+.login-security{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px;color:#a9bfd0;font-size:10px}
+.login-security span{color:#e9b75b}
+#authCard.login-card .login-footer{display:flex;justify-content:space-between;gap:10px;margin-top:23px;padding-top:16px;border-top:1px solid #ffffff18;color:#819bb1;font-size:8px;letter-spacing:1px}
+#authCard.login-card .legalLinks{border-top:0;padding-top:8px;margin:10px 0 0;font-size:10px}
+#authCard.login-card .legalLinks a{color:#9bc9e2;margin:0 8px}
+#authCard.login-card #passwordSetup input{background:#06172a;color:#fff;border-color:#8da9c2}
+@media(max-width:520px){#authGate.oasis-login{padding:15px}.oasis-login #authCard.login-card{padding:29px 23px 22px;border-radius:19px}.oasis-login #authCard.login-card h1{font-size:25px}.login-brand{margin-bottom:25px}.login-logo{width:51px;height:51px}}
+@media(prefers-reduced-motion:no-preference){#authCard.login-card{animation:loginRise .55s ease-out both}@keyframes loginRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}}
 </style><body>
-<div id="authGate"><div id="authCard">
-<div style="display:flex;align-items:center;gap:13px;margin-bottom:24px">
-<img src="./icon.svg" alt="OÁSIS" style="width:52px;height:52px;object-fit:contain;border-radius:13px;background:#eef5fa;padding:7px">
-<div><div style="font-size:11px;font-weight:800;letter-spacing:2px;color:#3980a5">OÁSIS • CURSOS</div><div style="font-size:11px;color:#8a98a9;margin-top:3px">PLATAFORMA DE GESTÃO</div></div>
+<div id="authGate" class="oasis-login">
+<div class="login-atmosphere" aria-hidden="true"><div class="login-orbit orbit-one"></div><div class="login-orbit orbit-two"></div><div class="login-glow"></div><div class="login-techline"></div></div>
+<div id="authCard" class="login-card">
+<div class="login-brand">
+<div class="login-logo"><img src="./icon.svg" alt="OÁSIS"></div>
+<div><div class="brand-kicker">OÁSIS <span>•</span> CURSOS</div><div class="brand-subtitle">PLATAFORMA DE GESTÃO EDUCACIONAL</div></div>
 </div>
-<h1>Bem-vindo de volta</h1>
-<p>Entre com sua conta autorizada para acessar o ambiente de gestão do OÁSIS Cursos.</p>
+<div class="login-eyebrow">AMBIENTE DIGITAL DE APRENDIZAGEM</div>
+<h1>Bem-vindo ao OÁSIS</h1>
+<p class="login-intro">Acesse sua conta para continuar sua jornada de ensino e gestão.</p>
 <form id="authForm">
-<label for="authEmail">E-MAIL DE ACESSO</label><input id="authEmail" type="email" autocomplete="username" placeholder="seuemail@exemplo.com" required>
-<label for="authPassword">SENHA</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Digite sua senha" required>
-<button class="btn" style="width:100%;margin-top:22px">Entrar no sistema</button>
+<label for="authEmail">E-MAIL DE ACESSO</label><div class="login-input-wrap"><span class="input-symbol">✉</span><input id="authEmail" type="email" autocomplete="username" placeholder="seuemail@exemplo.com" required></div>
+<label for="authPassword">SENHA</label><div class="login-input-wrap"><span class="input-symbol">⌑</span><input id="authPassword" type="password" autocomplete="current-password" placeholder="Digite sua senha" required></div>
+<button class="btn login-submit" type="submit">Entrar no Sistema <span aria-hidden="true">→</span></button>
 </form>
-<button id="forgotPasswordBtn" type="button" style="margin-top:13px;background:transparent;border:0;color:#26739b;text-decoration:none;cursor:pointer">Esqueci minha senha</button>
+<button id="forgotPasswordBtn" type="button" class="login-forgot">Esqueceu sua senha?</button>
 <div id="passwordSetup" style="display:none;margin-top:16px">
-<h2 style="font-size:19px;color:#142b49">Ativar acesso ao OÁSIS</h2>
-<p style="font-size:13px">Seu convite foi validado. Crie uma senha para acessar o sistema.</p>
+<h2 style="font-size:19px;color:#fff">Ativar acesso ao OÁSIS</h2>
+<p style="font-size:13px;color:#c6d5e5">Seu convite foi validado. Crie uma senha para acessar o sistema.</p>
 <form id="passwordSetupForm">
 <label for="newAccessPassword">Nova senha</label><input id="newAccessPassword" type="password" minlength="8" autocomplete="new-password" required>
 <label for="confirmAccessPassword">Confirmar nova senha</label><input id="confirmAccessPassword" type="password" minlength="8" autocomplete="new-password" required>
-<button class="btn" style="width:100%;margin-top:16px">Ativar conta e continuar</button>
-</form>
-<div id="passwordSetupMsg" style="font-size:13px;margin-top:10px"></div>
+<button class="btn login-submit" style="width:100%;margin-top:16px">Ativar conta e continuar</button>
+</form><div id="passwordSetupMsg" style="font-size:13px;margin-top:10px;color:#fff"></div>
 </div>
-<div id="authMsg"></div><small>Área restrita. Acesso permitido somente a usuários cadastrados e ativos.</small>
+<div id="authMsg" role="status" aria-live="polite"></div>
+<div class="login-security"><span>✦</span> Acesso seguro e exclusivo para usuários autorizados.</div>
+<div class="login-footer"><span>OÁSIS CURSOS-THE</span><span>EDUCAÇÃO • TECNOLOGIA • FUTURO</span></div>
 <p class="legalLinks"><a href="./politica-de-privacidade.html" target="_blank" rel="noopener">Privacidade</a><a href="./termos-de-uso.html" target="_blank" rel="noopener">Termos de Uso</a><a href="./politica-de-cookies.html" target="_blank" rel="noopener">Cookies</a></p>
 </div></div><header><div class="brand">OÁSIS CURSOS-THE<small>Sistema de Gestão Escolar • Beta 2.2 — gestão conectada</small></div><span id="cloudStatus">Conectando...</span><button id="reloadCloudBtn" class="btn alt" style="display:none" onclick="reloadCloudState()">Atualizar dados</button><button id="logoutBtn" onclick="logout()">Sair</button><select id="role" onchange="roleChange()" style="display:none"><option>Administrador</option><option>Secretaria</option><option>Professor</option></select><button id="installAppBtn" class="btn" style="display:none" type="button">＋ Instalar aplicativo</button></header>
 <div class="layout"><nav id="nav">
@@ -571,7 +612,7 @@ document.getElementById('authForm').addEventListener('submit',async e=>{
   msg.style.color='#a4262c';
   msg.textContent=err.message||'Não foi possível entrar. Confira seus dados e tente novamente.';
   console.error('OASIS login:',err);
- }finally{btn.disabled=false;btn.textContent='Entrar';}
+ }finally{btn.disabled=false;btn.textContent='Entrar no Sistema';}
 });
 async function renderPublicRegistration(){
  document.getElementById('authGate').style.display='none';document.querySelector('header').style.display='none';document.getElementById('nav').style.display='none';document.querySelector('.layout').style.display='block';document.getElementById('app').style.maxWidth='760px';
