@@ -45,7 +45,7 @@ jobs:
       - name: Assemble public site from an explicit allowlist
         run: |
           mkdir -p site
-          cp source/index.html source/manifest.webmanifest source/icon.svg source/sw.js site/
+          cp source/index.html source/manifest.webmanifest source/icon.svg source/sw.js source/lab-background.svg site/
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
