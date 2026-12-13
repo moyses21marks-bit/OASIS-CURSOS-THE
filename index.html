@@ -657,11 +657,12 @@ document.getElementById('forgotPasswordBtn').addEventListener('click',async()=>{
 });
 document.getElementById('authForm').addEventListener('submit',async e=>{
  e.preventDefault();
- const btn=e.submitter||document.querySelector('#authForm button[type="submit"]'),msg=document.getElementById('authMsg');const emailValue=document.getElementById('authEmail').value.trim();if(document.getElementById('rememberAccess').checked)localStorage.setItem('oasisRememberedEmail',emailValue);else localStorage.removeItem('oasisRememberedEmail');
+ const btn=e.submitter||document.querySelector('#authForm button[type="submit"]'),msg=document.getElementById('authMsg');const emailValue=document.getElementById('authEmail').value.trim();
  btn.disabled=true;btn.textContent='Verificando...';msg.textContent='Conectando à autenticação...';msg.style.color='#245f9e';
  try{
   const {data,error}=await supabaseClient.auth.signInWithPassword({email:document.getElementById('authEmail').value.trim(),password:document.getElementById('authPassword').value});
   if(error)throw new Error('E-mail ou senha inválidos. Confira os dados e tente novamente.');
+  if(document.getElementById('rememberAccess').checked)localStorage.setItem('oasisRememberedEmail',emailValue);else localStorage.removeItem('oasisRememberedEmail');
   msg.textContent='Login confirmado. Carregando seu perfil...';
   await finishLogin(data.session);
  }catch(err){
