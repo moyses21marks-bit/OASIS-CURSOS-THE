@@ -18,7 +18,7 @@ body.dark select,body.dark input,body.dark textarea{background:#111827;color:#f3
 body.dark .btn.alt{background:#374151;color:#f3f4f6}
 body.dark .notice{background:#3b321e;border-color:#65552a;color:#f5dfa2}.layout{display:grid;grid-template-columns:220px 1fr;min-height:90vh}nav{background:var(--surface,white);padding:12px;border-right:1px solid var(--line)}nav button{display:block;width:100%;text-align:left;border:0;background:white;padding:12px;border-radius:8px;margin:3px 0;cursor:pointer;color:#344054;font-weight:bold}nav button.active,nav button:hover{background:#eaf2fb;color:var(--b)}main{padding:24px;max-width:1250px;width:100%;margin:auto}h1{margin:0 0 6px;font-size:25px}.sub,.muted{color:#667085;font-size:13px}.panel,.card{background:var(--surface,white);border:1px solid var(--line);border-radius:13px;padding:17px;margin:14px 0}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.kpi{font-size:28px;font-weight:bold;margin-top:8px}.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-size:12px;color:#667085;margin-bottom:5px}.full{grid-column:1/-1}.btn{background:var(--b);color:white;border:0;border-radius:8px;padding:11px 15px;font-weight:bold;cursor:pointer}.btn.alt{background:#eaf0f6;color:#344054}table{width:100%;border-collapse:collapse;min-width:550px;font-size:13px}td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{color:#667085}.tablewrap{overflow:auto}.tag{color:#16734f;background:#e8f7ef;border-radius:20px;padding:4px 8px;font-size:11px}.notice{background:#fff7e6;border:1px solid #f1dfb5;border-radius:9px;padding:12px;font-size:13px;color:#775b1b}.empty{color:#667085;text-align:center;padding:18px}.hidden{display:none}
 @media(max-width:800px){.layout{grid-template-columns:1fr}nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap;width:auto}.cards{grid-template-columns:1fr 1fr}main{padding:14px}}@media(max-width:500px){.form{grid-template-columns:1fr}.full{grid-column:auto}.cards{gap:8px}.panel{padding:13px}}
-</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script><style>
 #authGate{position:fixed;inset:0;z-index:100000;background:linear-gradient(135deg,#142b49,#245f9e);display:flex;align-items:center;justify-content:center;padding:18px}
 #authCard{background:#fff;color:#202b3c;width:min(440px,100%);padding:28px;border-radius:16px;box-shadow:0 20px 70px #0005}
 #authCard h1{color:#142b49;margin:0 0 8px}#authCard label{display:block;font-size:13px;margin:14px 0 5px}#authCard input{width:100%}#authMsg{font-size:13px;color:#a4262c;min-height:20px;margin:10px 0}
@@ -477,7 +477,7 @@ async function finishLogin(session){
  const msg=document.getElementById('authMsg');
  msg.textContent='Validando seu perfil...';
  const {data:profile,error}=await supabaseClient.from('profiles').select('id,full_name,role,active').eq('id',currentUser.id).single();
- if(error)throw new Error('Login aceito, mas falhou ao consultar o perfil: '+error.message);
+ if(error)throw new Error('Não foi possível validar seu perfil. Procure a administração do OÁSIS.');
  if(!profile.active)throw new Error('Seu acesso está desativado. Procure o administrador.');
  currentProfile=profile;
  const roleMap={administrador:'Administrador',secretaria:'Secretaria',professor:'Professor'};
@@ -506,7 +506,7 @@ document.getElementById('passwordSetupForm').addEventListener('submit',async e=>
  if(password!==confirmPassword){msg.textContent='As senhas não coincidem.';return;}
  msg.textContent='Ativando sua conta...';
  const {data,error}=await supabaseClient.auth.updateUser({password});
- if(error){msg.textContent='Não foi possível definir a senha: '+error.message;return;}
+ if(error){msg.textContent='Não foi possível definir a senha. Confira os requisitos e tente novamente.';return;}
  try{await finishLogin({user:data.user});history.replaceState({},document.title,location.pathname);}
  catch(err){msg.textContent='Senha definida, mas não foi possível carregar o perfil: '+(err.message||'erro');}
 });
@@ -518,7 +518,7 @@ document.getElementById('forgotPasswordBtn').addEventListener('click',async()=>{
   const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:'https://moyses21marks-bit.github.io/OASIS-CURSOS-THE/'});
   if(error)throw error;
   msg.textContent='Se o e-mail estiver cadastrado, enviaremos um link para redefinir a senha. Verifique também o spam.';
- }catch(error){msg.style.color='#a4262c';const detail=String(error.message||'');msg.textContent=/rate limit|after \d+ seconds|too many requests/i.test(detail)?'O serviço de e-mail atingiu o limite temporário de envios. Aguarde antes de tentar novamente; não clique várias vezes. Sua conta continua preservada.':('Não foi possível solicitar a recuperação: '+detail);}
+ }catch(error){msg.style.color='#a4262c';const detail=String(error.message||'');msg.textContent=/rate limit|after \d+ seconds|too many requests/i.test(detail)?'O serviço de e-mail atingiu o limite temporário de envios. Aguarde antes de tentar novamente; não clique várias vezes. Sua conta continua preservada.':'Não foi possível solicitar a recuperação agora. Tente novamente mais tarde.';}
  finally{btn.disabled=false;}
 });
 document.getElementById('authForm').addEventListener('submit',async e=>{
@@ -527,13 +527,13 @@ document.getElementById('authForm').addEventListener('submit',async e=>{
  btn.disabled=true;btn.textContent='Verificando...';msg.textContent='Conectando à autenticação...';msg.style.color='#245f9e';
  try{
   const {data,error}=await supabaseClient.auth.signInWithPassword({email:document.getElementById('authEmail').value.trim(),password:document.getElementById('authPassword').value});
-  if(error)throw new Error('Não foi possível entrar: '+error.message);
+  if(error)throw new Error('E-mail ou senha inválidos. Confira os dados e tente novamente.');
   msg.textContent='Login confirmado. Carregando seu perfil...';
   await finishLogin(data.session);
  }catch(err){
   document.getElementById('authGate').style.display='flex';
   msg.style.color='#a4262c';
-  msg.textContent='A autenticação foi iniciada, mas o sistema não conseguiu abrir o painel: '+(err.message||'erro desconhecido')+'. Sua conta não foi excluída. Atualize a página e tente novamente.';
+  msg.textContent=err.message||'Não foi possível entrar. Confira seus dados e tente novamente.';
   console.error('OASIS login:',err);
  }finally{btn.disabled=false;btn.textContent='Entrar';}
 });
