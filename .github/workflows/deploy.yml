@@ -42,10 +42,14 @@ jobs:
           curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" | tar -xz --strip-components=1 -C source
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Assemble public site from an explicit allowlist
+        run: |
+          mkdir -p site
+          cp source/index.html source/manifest.webmanifest source/icon.svg source/sw.js site/
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: source
+          path: site
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
