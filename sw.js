@@ -1,4 +1,4 @@
-const CACHE_NAME='oasis-shell-v10';
+const CACHE_NAME='oasis-shell-v11';
 const APP_SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./lab-background.svg','./termos-de-uso.html','./politica-de-privacidade.html','./politica-de-cookies.html','./politica-protecao-documentos.html','./politica-uso-interno.html','./politica-seguranca-fisica.html'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting()));
