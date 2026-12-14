@@ -48,10 +48,13 @@ jobs:
           cp source/index.html source/manifest.webmanifest source/icon.svg source/sw.js source/lab-background.svg site/
           cp source/termos-de-uso.html source/politica-de-privacidade.html source/politica-de-cookies.html site/
           cp source/politica-protecao-documentos.html source/politica-uso-interno.html source/politica-seguranca-fisica.html site/
-      - name: Upload site
+      - name: Upload site with a unique artifact name per run attempt
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+          name: oasis-pages-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: oasis-pages-${{ github.run_id }}-${{ github.run_attempt }}
