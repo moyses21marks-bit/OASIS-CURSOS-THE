@@ -519,7 +519,7 @@ function updateStudentAge(value,targetId){
 let studentClassCache=[];
 async function refreshStudentClassCache(){try{const {data,error}=await supabaseClient.from('classes').select('id,name,schedule,course_id,courses(name)').order('name');if(error)throw error;studentClassCache=data||[];}catch(e){console.warn('Falha ao carregar turmas:',e.message);studentClassCache=[]}}
 function fillStudentClassSelect(el,selected,course){if(!el)return;const rows=studentClassCache.filter(c=>!course||!c.courses?.name||c.courses.name===course);el.innerHTML='<option value="">Selecione a turma</option>'+rows.map(c=>'<option value="'+esc(c.name)+'" '+(c.name===selected?'selected':'')+'>'+esc(c.name)+' — '+esc(c.schedule||'Horário não definido')+'</option>').join('');}
-function editStudent(i){
+async function editStudent(i){
  if(currentProfile?.role!=='administrador'||$('#role').value!=='Administrador'){alert('Somente o Administrador pode editar a ficha completa do aluno.');return}
  const st=db.students[i];if(!st)return;
  const modal=document.createElement('div');modal.id='editStudentModal';
