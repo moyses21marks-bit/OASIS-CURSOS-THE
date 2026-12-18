@@ -412,7 +412,7 @@ async function loadAttendanceWorkspace(){
   if(!chosen){roster.innerHTML='<p class="empty">Selecione uma turma para carregar os alunos.</p>';saveBtn.disabled=true;return;}
   const course=courseRows.find(c=>c.id===chosen.course_id);
   const students=(db.students||[]).filter(st=>{
-   const active=!st.status||['cursando','cursando'].includes(String(st.status).trim().toLowerCase());
+   const active=String(st.status||'Cursando').trim().toLowerCase()==='cursando';
    const sameClass=(st.class_id&&st.class_id===chosen.id)||((st.group||'').trim().toLowerCase()===String(chosen.name||'').trim().toLowerCase()&&(!st.course||!course||String(st.course).trim().toLowerCase()===String(course.name).trim().toLowerCase()));
    return active&&sameClass;
   }).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'pt-BR'));
