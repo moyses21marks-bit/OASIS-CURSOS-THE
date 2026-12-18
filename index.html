@@ -390,6 +390,68 @@ function head(t,d,b){$('#app').innerHTML=`<h1>${esc(t)}</h1><p class="sub">${esc
 function form(id,fields,button){return `<form id="${id}" class="form">${fields}<div class="field full"><button class="btn">${button}</button></div></form>`}
 function field(label,name,type='text',extra=''){return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" ${extra}></div>`}
 function options(arr){return arr.map(x=>`<option>${esc(x)}</option>`).join('')}
+async function loadAttendanceWorkspace(){
+ const courseSel=$('#attendanceCourse'),classSel=$('#attendanceClass'),roster=$('#attendanceRoster'),status=$('#attendanceStatus'),saveBtn=$('#saveAttendanceBatch');
+ if(!courseSel||!classSel||!roster||!saveBtn)return;
+ let courseRows=[],classRows=[];
+ try{
+  const [{data:courses,error:courseError},{data:classes,error:classError}]=await Promise.all([
+   supabaseClient.from('courses').select('id,name').order('name'),
+   supabaseClient.from('classes').select('id,name,schedule,course_id,courses(name)').order('name')
+  ]);
+  if(courseError)throw courseError;if(classError)throw classError;
+  courseRows=courses||[];classRows=classes||[];
+  courseSel.innerHTML='<option value="">Selecione o curso</option>'+courseRows.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
+  if(!courseRows.length){courseSel.innerHTML='<option value="">Nenhum curso cadastrado</option>';status.textContent='Cadastre um curso antes de lançar a frequência.';return;}
+ }catch(e){
+  courseSel.innerHTML='<option value="">Falha ao carregar cursos</option>';
+  status.textContent='Não foi possível carregar cursos e turmas: '+(e.message||'erro');return;
+ }
+ function renderRoster(){
+  const classId=classSel.value,chosen=classRows.find(c=>c.id===classId);
+  if(!chosen){roster.innerHTML='<p class="empty">Selecione uma turma para carregar os alunos.</p>';saveBtn.disabled=true;return;}
+  const course=courseRows.find(c=>c.id===chosen.course_id);
+  const students=(db.students||[]).filter(st=>{
+   const active=String(st.status||'Cursando').trim().toLowerCase()==='cursando';
+   const sameClass=(st.class_id&&st.class_id===chosen.id)||((st.group||'').trim().toLowerCase()===String(chosen.name||'').trim().toLowerCase()&&(!st.course||!course||String(st.course).trim().toLowerCase()===String(course.name).trim().toLowerCase()));
+   return active&&sameClass;
+  }).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'pt-BR'));
+  if(!students.length){roster.innerHTML='<p class="empty">Não há alunos com matrícula cursando vinculados a esta turma.</p>';saveBtn.disabled=true;return;}
+  roster.innerHTML='<table><thead><tr><th>Aluno</th><th>Situação da frequência</th></tr></thead><tbody>'+students.map((st,i)=>{
+   const duplicate=(db.attendance||[]).some(a=>(a.student_id&&st.id&&a.student_id===st.id||!a.student_id&&a.student===st.name)&&a.date===$('#attendanceDate').value&&(a.class_id===chosen.id||a.group===chosen.name));
+   return '<tr><td>'+esc(st.name||'Aluno')+(duplicate?' <small class="muted">• já lançado nesta data</small>':'')+'</td><td><select class="attendanceMark" data-student-index="'+i+'" '+(duplicate?'disabled':'')+'><option value="Presente">Presente</option><option value="Falta">Falta</option><option value="Falta justificada">Falta justificada</option></select></td></tr>';
+  }).join('')+'</tbody></table>';
+  roster.dataset.classId=chosen.id;roster.dataset.courseName=course?.name||'';
+  roster._students=students;roster._class=chosen;
+  saveBtn.disabled=students.every(st=>(db.attendance||[]).some(a=>(a.student_id&&st.id&&a.student_id===st.id||!a.student_id&&a.student===st.name)&&a.date===$('#attendanceDate').value&&(a.class_id===chosen.id||a.group===chosen.name)));
+ }
+ courseSel.onchange=()=>{
+  const courseId=courseSel.value;
+  const filtered=classRows.filter(c=>c.course_id===courseId);
+  classSel.disabled=!courseId;
+  classSel.innerHTML='<option value="">Selecione a turma</option>'+filtered.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+' — '+esc(c.schedule||'Horário não definido')+'</option>').join('');
+  if(!courseId)classSel.innerHTML='<option value="">Selecione primeiro o curso</option>';
+  renderRoster();
+ };
+ classSel.onchange=renderRoster;
+ $('#attendanceDate').onchange=renderRoster;
+ saveBtn.onclick=()=>{
+  const chosen=roster._class,students=roster._students,date=$('#attendanceDate').value;
+  if(!chosen||!students||!date){status.textContent='Selecione curso, turma e data.';return;}
+  const marks=Array.from(roster.querySelectorAll('.attendanceMark'));
+  let saved=0,skipped=0;
+  for(const mark of marks){
+   const st=students[Number(mark.dataset.studentIndex)];if(!st||mark.disabled)continue;
+   const exists=(db.attendance||[]).some(a=>(a.student_id&&st.id&&a.student_id===st.id||!a.student_id&&a.student===st.name)&&a.date===date&&(a.class_id===chosen.id||a.group===chosen.name));
+   if(exists){skipped++;continue;}
+   db.attendance.push({student:st.name,student_id:st.id||null,date,course:roster.dataset.courseName||'',group:chosen.name,class_id:chosen.id,status:mark.value});
+   saved++;
+  }
+  if(!saved){status.textContent='Nenhum registro novo foi criado. Os lançamentos existentes foram preservados.';return;}
+  status.textContent=saved+' frequência(s) preparada(s) para salvar.'+(skipped?' '+skipped+' já existente(s) ignorada(s).':'');
+  persist();
+ };
+}
 function render(){
 if(PUBLIC_MODE){renderPublicRegistration();return}
 let S=db.students.length,C=db.courses.length,P=db.plans.length;
@@ -431,7 +493,19 @@ if(page==='students'){
 }
 if(page==='applications'){const isAdmin=$('#role').value==='Administrador';head('Inscrições online','Consulta das inscrições recebidas. A aprovação e a conversão em matrícula são exclusivas do Administrador.',`${isAdmin?`<div class="panel"><h2>Link público para candidatos</h2><p>Compartilhe o endereço abaixo para receber pré-inscrições.</p><input id="publicLink" readonly value="${esc(location.href.split('?')[0]+'?cadastro=publico')}"><button class="btn" onclick="copyPublicLink()">Copiar link</button></div>`:''}<div class="panel"><h2>Solicitações recebidas</h2><div id="serverApplicationsList" class="sub">Carregando inscrições do servidor...</div></div>`);loadApplicationsPage()}
 if(page==='courses'){const canManageCourses=$('#role').value==='Administrador';head('Cursos e turmas','Consulte os cursos oferecidos pela escola.',`${canManageCourses?`<div class="panel"><h2>Novo curso</h2>${form('cf',field('Nome do curso *','name','text','required')+field('Carga horária (h)','hours','number')+field('Professor responsável','teacher')+field('Vagas','seats','number')+`<div class="field full"><label>Descrição</label><textarea name="description"></textarea></div>`,'Cadastrar curso')}</div>`:''}<div class="panel"><h2>Cursos cadastrados</h2><div class="tablewrap"><table><tr><th>Curso</th><th>Carga horária</th><th>Professor responsável</th><th>Vagas</th><th>Descrição</th><th>Ações</th></tr>${db.courses.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${esc(x.hours||'—')} h</td><td>${esc(x.teacher||'—')}</td><td>${esc(x.seats||'—')}</td><td>${esc(x.description||'—')}</td><td>${canManageCourses?`<button class="btn alt" onclick="editCourse(${i})">Editar</button> <button class="btn" style="background:#a4262c" onclick="deleteCourse(${i})">Excluir</button>`:'Somente consulta'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Nenhum curso cadastrado.</td></tr>'}</table></div></div>`);if(canManageCourses)$('#cf').onsubmit=e=>{e.preventDefault();db.courses.push(Object.fromEntries(new FormData(e.target)));persist()}}
-if(page==='attendance'){head('Controle de frequência','Registre a presença ou falta de cada aluno por aula.',`<div class="panel"><h2>Registrar chamada</h2>${form('af',`<div class="field"><label>Aluno</label><select name="student">${options(db.students.map(x=>x.name))}</select></div>`+field('Data da aula','date','date','required')+field('Curso / turma','group')+`<div class="field"><label>Situação</label><select name="status"><option>Presente</option><option>Falta</option><option>Falta justificada</option></select></div>`,'Registrar frequência')}</div><div class="panel"><h2>Registros</h2><div class="tablewrap"><table><tr><th>Aluno</th><th>Data</th><th>Curso/turma</th><th>Situação</th></tr>${db.attendance.map(x=>`<tr><td>${esc(x.student)}</td><td>${esc(x.date)}</td><td>${esc(x.group)}</td><td>${esc(x.status)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Sem registros.</td></tr>'}</table></div></div>`);$('#af').onsubmit=e=>{e.preventDefault();db.attendance.push(Object.fromEntries(new FormData(e.target)));persist()}}
+if(page==='attendance'){
+ head('Controle de frequência','Selecione o curso e a turma cadastrados. A lista exibirá somente alunos com matrícula cursando.',`<div class="panel"><h2>Registrar chamada</h2>
+ <div class="form">
+  <div class="field"><label for="attendanceCourse">Curso</label><select id="attendanceCourse"><option value="">Carregando cursos...</option></select></div>
+  <div class="field"><label for="attendanceClass">Turma</label><select id="attendanceClass" disabled><option value="">Selecione primeiro o curso</option></select></div>
+  <div class="field"><label for="attendanceDate">Data da aula</label><input id="attendanceDate" type="date" value="${new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}" required></div>
+ </div>
+ <div id="attendanceRoster" class="tablewrap" style="margin-top:14px"><p class="empty">Selecione um curso e uma turma para carregar os alunos.</p></div>
+ <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn" id="saveAttendanceBatch" type="button" disabled>Salvar chamada</button></div>
+ <p id="attendanceStatus" class="muted" role="status"></p></div>
+ <div class="panel"><h2>Registros de frequência</h2><div class="tablewrap"><table><tr><th>Aluno</th><th>Data</th><th>Curso / turma</th><th>Situação</th></tr>${(db.attendance||[]).slice().reverse().map(x=>`<tr><td>${esc(x.student)}</td><td>${esc(x.date)}</td><td>${esc(x.course||'—')} / ${esc(x.group||'—')}</td><td>${esc(x.status)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Sem registros.</td></tr>'}</table></div></div>`);
+ loadAttendanceWorkspace();
+}
 if(page==='grades'){renderGradesManagement();return}
 if(page==='plans'){head('Planos de aula','Organize o planejamento pedagógico de cada curso, módulo e aula.',`<div class="panel"><h2>Novo plano de aula</h2>${form('pf',`<div class="field"><label>Curso</label><select name="course">${options(db.courses.map(x=>x.name))}</select></div>`+field('Professor','teacher')+field('Módulo / unidade','module')+field('Aula / sequência','lesson')+field('Tema da aula *','topic','text','required')+`<div class="field full"><label>Objetivos de aprendizagem</label><textarea name="objectives"></textarea></div><div class="field full"><label>Conteúdo programático</label><textarea name="content"></textarea></div><div class="field full"><label>Metodologia e atividades</label><textarea name="method"></textarea></div>`+field('Recursos didáticos','resources')+field('Duração (horas)','duration','number')+`<div class="field full"><label>Forma de avaliação</label><textarea name="evaluation"></textarea></div>`,'Salvar plano de aula')}</div><div class="panel"><h2>Planos cadastrados (${P})</h2>${db.plans.map(x=>`<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(x.course)} — ${esc(x.topic)}</b><p class="muted">${esc(x.module)} • ${esc(x.lesson)} • Professor: ${esc(x.teacher)}</p><details><summary>Ver planejamento completo</summary><p><b>Objetivos:</b> ${esc(x.objectives)}</p><p><b>Conteúdo:</b> ${esc(x.content)}</p><p><b>Metodologia:</b> ${esc(x.method)}</p><p><b>Recursos:</b> ${esc(x.resources)} • <b>Duração:</b> ${esc(x.duration)} h</p><p><b>Avaliação:</b> ${esc(x.evaluation)}</p></details></div>`).join('')||'<p class="empty">Nenhum plano cadastrado.</p>'}</div>`);$('#pf').onsubmit=e=>{e.preventDefault();db.plans.push(Object.fromEntries(new FormData(e.target)));persist()}}
 
