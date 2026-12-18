@@ -390,6 +390,7 @@ function head(t,d,b){$('#app').innerHTML=`<h1>${esc(t)}</h1><p class="sub">${esc
 function form(id,fields,button){return `<form id="${id}" class="form">${fields}<div class="field full"><button class="btn">${button}</button></div></form>`}
 function field(label,name,type='text',extra=''){return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" ${extra}></div>`}
 function options(arr){return arr.map(x=>`<option>${esc(x)}</option>`).join('')}
+function attendanceBelongsToStudent(st,a){return !!(a.student_id&&st.id)?a.student_id===st.id:a.student===st.name;}
 async function loadAttendanceWorkspace(){
  const courseSel=$('#attendanceCourse'),classSel=$('#attendanceClass'),roster=$('#attendanceRoster'),status=$('#attendanceStatus'),saveBtn=$('#saveAttendanceBatch');
  if(!courseSel||!classSel||!roster||!saveBtn)return;
@@ -510,7 +511,7 @@ if(page==='reports'){
  const now=new Date(), semester=now.getMonth()<6?1:2, year=now.getFullYear();
  const inSemester=d=>{if(!d)return false;let dt=new Date(d+'T12:00:00');return dt.getFullYear()===year&&(semester===1?dt.getMonth()<6:dt.getMonth()>=6)};
  const reports=db.students.map(st=>{
-  const abs=db.attendance.filter(a=>a.student===st.name&&a.status==='Falta'&&inSemester(a.date)).length;
+  const abs=db.attendance.filter(a=>attendanceBelongsToStudent(st,a)&&a.status==='Falta'&&inSemester(a.date)).length;
   const gs=db.grades.filter(g=>g.student===st.name&&(!g.date||inSemester(g.date))).map(g=>Number(g.grade)).filter(n=>Number.isFinite(n));
   const avg=gs.length?gs.reduce((a,b)=>a+b,0)/gs.length:null;
   const reasons=[];if(abs>3)reasons.push('Ultrapassou o limite de 3 faltas no semestre');else if(abs===3)reasons.push('Atingiu o limite de faltas do semestre');if(avg!==null&&avg<7)reasons.push('Média abaixo de 7,0');
