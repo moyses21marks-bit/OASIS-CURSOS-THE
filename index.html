@@ -316,28 +316,42 @@ const AUTH_HASH_PARAMS=new URLSearchParams(location.hash.replace(/^#/,''));
 const AUTH_QUERY_PARAMS=new URLSearchParams(location.search);
 const AUTH_FLOW_TYPE=AUTH_HASH_PARAMS.get('type')||AUTH_QUERY_PARAMS.get('type')||(AUTH_QUERY_PARAMS.has('code')?'pkce':'');
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-let currentUser=null, currentProfile=null, saveQueue=Promise.resolve(), cloudReady=false;
+let currentUser=null, currentProfile=null, saveQueue=Promise.resolve(), cloudReady=false, lastCloudPayload=null;
 let realtimeChannel=null, lastCloudUpdatedAt=null, cloudConflict=false, pendingCloudWrites=0, pendingCloudPayloads=[];
 function setCloudStatus(t, bad=false){const el=document.getElementById('cloudStatus');if(el){el.textContent=t;el.style.color=bad?'#fecaca':'#dbeafe'}}
 function showCloudConflict(message){cloudConflict=true;const b=document.getElementById('reloadCloudBtn');if(b)b.style.display='inline-block';setCloudStatus(message||'Alteração em outro dispositivo. Atualize os dados.',true)}
+function isSecretaryEnrollmentOnlyChange(previous,next){
+ if(!previous||!Array.isArray(previous.students)||!Array.isArray(next.students)||next.students.length<=previous.students.length)return false;
+ const stripStudents=o=>{const copy={...o};delete copy.students;return copy};
+ if(JSON.stringify(stripStudents(previous))!==JSON.stringify(stripStudents(next)))return false;
+ for(let i=0;i<previous.students.length;i++){if(JSON.stringify(previous.students[i])!==JSON.stringify(next.students[i]))return false;}
+ return true;
+}
 function persist(){
- if(currentUser&&currentProfile?.role!=='administrador'){
-  setCloudStatus('Acesso somente para consulta. Apenas o Administrador pode alterar os dados compartilhados.',true);
-  return;
+ const role=currentProfile?.role;
+ if(currentUser&&role!=='administrador'&&role!=='secretaria'){
+  setCloudStatus('Seu perfil não possui permissão para alterar os dados.',true);return;
+ }
+ const snapshot=JSON.parse(JSON.stringify(db));
+ if(currentUser&&role==='secretaria'&&!isSecretaryEnrollmentOnlyChange(lastCloudPayload,snapshot)){
+  setCloudStatus('A Secretaria só pode cadastrar novas matrículas. Registros salvos e demais dados permanecem bloqueados.',true);return;
  }
  localStorage.setItem(K,JSON.stringify(db));applyAppSettings();render();
  if(cloudReady&&currentUser){
-  const snapshot=JSON.parse(JSON.stringify(db));const snapshotSignature=JSON.stringify(snapshot);pendingCloudPayloads.push(snapshotSignature);pendingCloudWrites++;
-  setCloudStatus('Salvando alterações...');
+  const snapshotSignature=JSON.stringify(snapshot);pendingCloudPayloads.push(snapshotSignature);pendingCloudWrites++;
+  setCloudStatus('Salvando matrícula...');
   saveQueue=saveQueue.then(async()=>{
    if(cloudConflict)return;
    const {data,error}=await supabaseClient.rpc('save_oasis_app_state',{p_payload:snapshot,p_expected_updated_at:lastCloudUpdatedAt});
    if(error)throw error;
    const result=Array.isArray(data)?data[0]:data;
-   if(!result||result.saved!==true){showCloudConflict('Conflito de edição. Confira os dados antes de continuar.');return;}
-   lastCloudUpdatedAt=result.current_updated_at;
-   setCloudStatus('Salvo e sincronizado');
-  }).catch(e=>{setCloudStatus('Falha ao salvar: '+(e.message||'verifique a conexão'),true);console.error(e)}).finally(()=>{pendingCloudWrites=Math.max(0,pendingCloudWrites-1);const pendingIndex=pendingCloudPayloads.indexOf(snapshotSignature);if(pendingIndex>=0)pendingCloudPayloads.splice(pendingIndex,1)});
+   if(!result||result.saved!==true){showCloudConflict('Conflito de edição. Atualize os dados antes de tentar novamente.');return;}
+   lastCloudUpdatedAt=result.current_updated_at;lastCloudPayload=snapshot;
+   setCloudStatus('Matrícula salva e sincronizada');
+  }).catch(e=>{
+   setCloudStatus('Falha ao salvar: '+(e.message||'verifique a conexão'),true);console.error(e);
+   if(role==='secretaria'&&lastCloudPayload){normalizeCloudPayload(lastCloudPayload);localStorage.setItem(K,JSON.stringify(db));render();}
+  }).finally(()=>{pendingCloudWrites=Math.max(0,pendingCloudWrites-1);const pendingIndex=pendingCloudPayloads.indexOf(snapshotSignature);if(pendingIndex>=0)pendingCloudPayloads.splice(pendingIndex,1)});
  }
 }
 function normalizeCloudPayload(payload){
@@ -347,7 +361,7 @@ function normalizeCloudPayload(payload){
 async function applyLatestCloudState(showMessage=true){
  const {data,error}=await supabaseClient.from('oasis_app_state').select('payload,updated_at').eq('state_key','main').single();
  if(error)throw error;
- normalizeCloudPayload(data.payload);lastCloudUpdatedAt=data.updated_at;localStorage.setItem(K,JSON.stringify(db));
+ normalizeCloudPayload(data.payload);lastCloudPayload=JSON.parse(JSON.stringify(db));lastCloudUpdatedAt=data.updated_at;localStorage.setItem(K,JSON.stringify(db));
  applyAppSettings();roleChange();render();cloudConflict=false;
  const b=document.getElementById('reloadCloudBtn');if(b)b.style.display='none';
  if(showMessage)setCloudStatus('Dados atualizados deste dispositivo');
