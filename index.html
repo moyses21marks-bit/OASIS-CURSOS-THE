@@ -833,8 +833,8 @@ async function showTermsIfNeeded(){
 async function loadCloudState(){
  const {data,error}=await supabaseClient.from('oasis_app_state').select('payload,updated_at').eq('state_key','main').maybeSingle();
  if(error)throw error;
- if(data?.payload){normalizeCloudPayload(data.payload);lastCloudUpdatedAt=data.updated_at;localStorage.setItem(K,JSON.stringify(db));}
- else {const {data:seed,error:seedError}=await supabaseClient.from('oasis_app_state').insert({state_key:'main',payload:db,updated_by:currentUser.id}).select('updated_at').single();if(seedError)throw seedError;lastCloudUpdatedAt=seed.updated_at;}
+ if(data?.payload){normalizeCloudPayload(data.payload);lastCloudPayload=JSON.parse(JSON.stringify(db));lastCloudUpdatedAt=data.updated_at;localStorage.setItem(K,JSON.stringify(db));}
+ else {const {data:seed,error:seedError}=await supabaseClient.from('oasis_app_state').insert({state_key:'main',payload:db,updated_by:currentUser.id}).select('updated_at').single();if(seedError)throw seedError;lastCloudUpdatedAt=seed.updated_at;lastCloudPayload=JSON.parse(JSON.stringify(db));}
  cloudReady=true;startRealtimeSync();setCloudStatus('Conectado • sincronização em tempo real');
 }
 async function finishLogin(session){
@@ -929,7 +929,7 @@ async function renderPublicRegistration(){
  }catch(err){msg.textContent='Não foi possível enviar: '+(err.message||'erro inesperado');btn.disabled=false}
  };
 }
-async function logout(){cloudReady=false;cloudConflict=false;lastCloudUpdatedAt=null;pendingCloudPayloads=[];pendingCloudWrites=0;if(realtimeChannel){await supabaseClient.removeChannel(realtimeChannel);realtimeChannel=null}await supabaseClient.auth.signOut();currentUser=null;currentProfile=null;document.getElementById('reloadCloudBtn').style.display='none';document.getElementById('authGate').style.display='flex';setCloudStatus('Sessão encerrada')}
+async function logout(){cloudReady=false;cloudConflict=false;lastCloudUpdatedAt=null;lastCloudPayload=null;pendingCloudPayloads=[];pendingCloudWrites=0;if(realtimeChannel){await supabaseClient.removeChannel(realtimeChannel);realtimeChannel=null}await supabaseClient.auth.signOut();currentUser=null;currentProfile=null;document.getElementById('reloadCloudBtn').style.display='none';document.getElementById('authGate').style.display='flex';setCloudStatus('Sessão encerrada')}
 (async()=>{try{if(PUBLIC_MODE){await renderPublicRegistration();return}const {data}=await supabaseClient.auth.getSession();if(data.session&&(AUTH_FLOW_TYPE==='invite'||AUTH_FLOW_TYPE==='recovery'||AUTH_FLOW_TYPE==='signup'||AUTH_FLOW_TYPE==='pkce')){showPasswordSetup('Convite reconhecido. Defina sua senha para ativar o acesso.');return;}if(data.session)await finishLogin(data.session);else setCloudStatus('Aguardando login')}catch(err){setCloudStatus('Falha na conexão',true);document.getElementById('authMsg').textContent=err.message||'Não foi possível conectar ao Supabase.'}})();
 
 </script><script>
