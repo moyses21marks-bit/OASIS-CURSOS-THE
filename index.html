@@ -268,7 +268,7 @@ linear-gradient(0deg,#031b39 0 15%,transparent 16% 73%,#174a78 74% 76%,transpare
 </div>
 <div class="login-beta">Versão Beta 2.0</div>
 <p class="legalLinks"><a href="./politica-de-privacidade.html" target="_blank" rel="noopener">Privacidade</a><a href="./termos-de-uso.html" target="_blank" rel="noopener">Termos de Uso</a><a href="./politica-de-cookies.html" target="_blank" rel="noopener">Cookies</a></p>
-</div></div><header><button type="button" id="sidebarToggle" class="sidebarToggle" aria-label="Recolher ou expandir menu" aria-expanded="true" onclick="toggleOasisSidebar()">☰</button><div class="topBrand"><span class="topBrandMark">OÁSIS</span><span class="topBrandText">Sistema de Gestão de Cursos<small>OÁSIS CURSOS – THE</small></span></div><span id="cloudStatus">Conectando...</span><button id="reloadCloudBtn" class="btn alt" style="display:none" onclick="reloadCloudState()">Atualizar dados</button><div class="topUser"><span class="topUserAvatar">♙</span><span class="topUserInfo"><b id="topUserName">Usuário</b><small id="topUserRole">Acesso autorizado</small></span></div><button id="logoutBtn" class="btn alt" onclick="logout()">Sair</button><select id="role" onchange="roleChange()" style="display:none"><option>Administrador</option><option>Secretaria</option><option>Professor</option></select><button id="installAppBtn" class="btn" style="display:none" type="button">＋ Instalar aplicativo</button></header>
+</div></div><header><button type="button" id="sidebarToggle" class="sidebarToggle" aria-label="Recolher ou expandir menu" aria-expanded="true" onclick="toggleOasisSidebar()">☰</button><div class="topBrand"><span class="topBrandMark">OÁSIS</span><span class="topBrandText">Sistema de Gestão de Cursos<small>OÁSIS CURSOS – THE</small></span></div><span id="cloudStatus">Conectando...</span><button id="reloadCloudBtn" class="btn alt" style="display:none" onclick="reloadCloudState()">Atualizar dados</button><div class="topUser"><span class="topUserAvatar">♙</span><span class="topUserInfo"><b id="topUserName">Usuário</b><small id="topUserRole">Acesso autorizado</small></span></div><button id="logoutBtn" class="btn alt" onclick="logout()">Sair</button><select id="role" onchange="roleChange()" style="display:none"><option>Administrador</option><option>Secretaria</option><option>Professor</option><option>Coordenador</option></select><button id="installAppBtn" class="btn" style="display:none" type="button">＋ Instalar aplicativo</button></header>
 <div class="layout"><nav id="nav">
 <button class="active" data-p="home" onclick="go('home')">Painel Principal</button><button data-p="users" onclick="go('users')">Usuários e Permissões</button><button data-p="students" onclick="go('students')">Alunos / Matrículas</button><button data-p="applications" onclick="go('applications')">Inscrições online</button><button data-p="courses" onclick="go('courses')">Cursos</button><button data-p="classes" onclick="go('classes')">Turmas</button><button data-p="attendance" onclick="go('attendance')">Frequência</button><button data-p="grades" onclick="go('grades')">Avaliações</button><button data-p="plans" onclick="go('plans')">Planos de aula</button><button data-p="reports" onclick="go('reports')">Relatórios</button><button data-p="settings" onclick="go('settings')">Configurações</button>
 </nav><main id="app"></main></div><footer class="legalFooter">OÁSIS CURSOS-THE · Sistema de uso interno da instituição<br><a href="./politica-de-privacidade.html">Política de Privacidade</a><a href="./termos-de-uso.html">Termos de Uso</a><a href="./politica-de-cookies.html">Cookies</a><a href="./politica-protecao-documentos.html">Proteção de Documentos</a><a href="./politica-uso-interno.html">Uso Interno</a><a href="./politica-seguranca-fisica.html">Segurança Física</a></footer><div id="cookieNotice" role="status"><span>Este aplicativo utiliza armazenamento local essencial para manter a sessão e as preferências. Atualmente não usamos pixels de publicidade nem analytics comportamental. <a href="./politica-de-cookies.html">Saiba mais</a>.</span><button type="button" id="cookieNoticeClose">Entendi</button></div>
@@ -329,7 +329,7 @@ function isSecretaryEnrollmentOnlyChange(previous,next){
 }
 function persist(){
  const role=currentProfile?.role;
- if(currentUser&&role!=='administrador'&&role!=='secretaria'){
+ if(currentUser&&role!=='administrador'&&role!=='secretaria'&&role!=='coordenador'){
   setCloudStatus('Seu perfil não possui permissão para alterar os dados.',true);return;
  }
  const snapshot=JSON.parse(JSON.stringify(db));
@@ -385,7 +385,7 @@ function startRealtimeSync(){
 }
 function go(p){page=p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.p===p));render()}
 function toggleOasisSidebar(){const layout=document.querySelector('.layout');if(!layout)return;const collapsed=layout.classList.toggle('sidebar-collapsed');const btn=document.getElementById('sidebarToggle');if(btn)btn.setAttribute('aria-expanded',String(!collapsed));}
-function roleChange(){let r=$('#role').value;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('hidden',r==='Professor'&&['students','courses','classes','reports','settings','users','applications','attendance','grades','plans'].includes(b.dataset.p)||r==='Secretaria'&&['grades','plans','settings','users','attendance','classes'].includes(b.dataset.p)||r!=='Administrador'&&['settings','users','classes'].includes(b.dataset.p)));if($('#nav button.hidden.active'))go('home')}
+function roleChange(){let r=$('#role').value;const coordinator=r==='Coordenador';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('hidden',r==='Professor'&&['students','courses','classes','reports','settings','users','applications','attendance','grades','plans'].includes(b.dataset.p)||r==='Secretaria'&&['grades','plans','settings','users','attendance','classes'].includes(b.dataset.p)||(r!=='Administrador'&&!coordinator&&['settings','users','classes'].includes(b.dataset.p))||(coordinator&&['settings','users','applications'].includes(b.dataset.p))));if($('#nav button.hidden.active'))go('home')}
 function head(t,d,b){$('#app').innerHTML=`<h1>${esc(t)}</h1><p class="sub">${esc(d)}</p>${b}`}
 function form(id,fields,button){return `<form id="${id}" class="form">${fields}<div class="field full"><button class="btn">${button}</button></div></form>`}
 function field(label,name,type='text',extra=''){return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" ${extra}></div>`}
@@ -442,7 +442,7 @@ if(page==='users'){
  <div class="panel"><h2>Convidar funcionário</h2><form id="userForm" class="form">
  <div class="field"><label>Nome completo *</label><input name="full_name" required maxlength="120"></div>
  <div class="field"><label>E-mail *</label><input name="email" type="email" required maxlength="180"></div>
- <div class="field"><label>Perfil *</label><select name="role" required><option value="secretaria">Secretaria</option><option value="professor">Professor (acesso pendente)</option><option value="administrador">Administrador</option></select></div>
+ <div class="field"><label>Perfil *</label><select name="role" required><option value="secretaria">Secretaria</option><option value="professor">Professor (acesso pendente)</option><option value="coordenador">Coordenador</option><option value="administrador">Administrador</option></select></div>
  <div class="field full"><button class="btn">Enviar convite por e-mail</button></div></form><p id="userActionStatus" class="muted"></p></div>
  <div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h2>Contas do sistema</h2><button class="btn alt" type="button" onclick="loadAdminUsers()">Atualizar lista</button></div><div id="adminUsersList" class="tablewrap">Carregando contas do servidor...</div></div>`);
  const uf=$('#userForm');
@@ -451,7 +451,7 @@ if(page==='users'){
 }
 
 if(page==='classes'){
- if(currentProfile?.role!=='administrador'){head('Acesso restrito','Somente o Administrador pode atribuir professores às turmas.','<div class="notice">A atribuição de professores é uma operação administrativa.</div>');return}
+ if(!['administrador','coordenador'].includes(currentProfile?.role)){head('Acesso restrito','Somente o Administrador ou Coordenador pode atribuir professores às turmas.','<div class="notice">A atribuição de professores é uma operação administrativa.</div>');return}
  head('Turmas e professores','Crie turmas e atribua cada uma ao professor responsável.',`<div class="panel"><h2>Nova turma</h2><form id="classForm" class="form">
  <div class="field"><label>Curso *</label><select name="course_id" id="classCourse" required></select></div>
  <div class="field"><label>Nome da turma *</label><input name="name" required maxlength="100" placeholder="Ex.: TURMA A"></div>
@@ -701,7 +701,7 @@ async function adminUsersCall(payload){
 async function loadAdminUsers(){
  const target=$('#adminUsersList');if(!target)return;target.textContent='Carregando contas do servidor...';
  try{const data=await adminUsersCall({action:'list'});const users=data.users||[];
- target.innerHTML=`<table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>${users.map(u=>`<tr><td>${esc(u.full_name||'—')}</td><td>${esc(u.email)}</td><td><select id="role-${u.id}" aria-label="Perfil de ${esc(u.full_name)}"><option value="administrador" ${u.role==='administrador'?'selected':''}>Administrador</option><option value="secretaria" ${u.role==='secretaria'?'selected':''}>Secretaria</option><option value="professor" ${u.role==='professor'?'selected':''}>Professor</option></select><button class="btn alt" onclick="setOasisUserRole('${u.id}')">Salvar perfil</button></td><td>${u.active?'Ativo':'Bloqueado / pendente'}</td><td>${u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString('pt-BR'):'Nunca acessou'}</td><td><button class="btn alt" onclick="setOasisUserActive('${u.id}',${!u.active})">${u.active?'Bloquear':'Ativar'}</button> <button class="btn" style="background:#a4262c" data-email="${esc(u.email)}" onclick="deleteOasisUser('${u.id}',this.dataset.email)">Excluir</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Nenhuma conta encontrada.</td></tr>'}</tbody></table>`;
+ target.innerHTML=`<table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>${users.map(u=>`<tr><td>${esc(u.full_name||'—')}</td><td>${esc(u.email)}</td><td><select id="role-${u.id}" aria-label="Perfil de ${esc(u.full_name)}"><option value="administrador" ${u.role==='administrador'?'selected':''}>Administrador</option><option value="coordenador" ${u.role==='coordenador'?'selected':''}>Coordenador</option><option value="responsavel_sistema" ${u.role==='responsavel_sistema'?'selected':''}>Responsável pelo Sistema</option><option value="secretaria" ${u.role==='secretaria'?'selected':''}>Secretaria</option><option value="professor" ${u.role==='professor'?'selected':''}>Professor</option></select><button class="btn alt" onclick="setOasisUserRole('${u.id}')">Salvar perfil</button></td><td>${u.active?'Ativo':'Bloqueado / pendente'}</td><td>${u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString('pt-BR'):'Nunca acessou'}</td><td><button class="btn alt" onclick="setOasisUserActive('${u.id}',${!u.active})">${u.active?'Bloquear':'Ativar'}</button> <button class="btn" style="background:#a4262c" data-email="${esc(u.email)}" onclick="deleteOasisUser('${u.id}',this.dataset.email)">Excluir</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Nenhuma conta encontrada.</td></tr>'}</tbody></table>`;
  }catch(e){target.innerHTML='<div class="notice">Não foi possível carregar os usuários: '+esc(e.message)+'</div>'}
 }
 async function setOasisUserActive(userId,active){if(!confirm(active?'Ativar esta conta?':'Bloquear esta conta?'))return;try{await adminUsersCall({action:'set_active',user_id:userId,active});await loadAdminUsers()}catch(e){alert(e.message)}}
@@ -844,11 +844,12 @@ async function finishLogin(session){
  const {data:profile,error}=await supabaseClient.from('profiles').select('id,full_name,role,active').eq('id',currentUser.id).single();
  if(error)throw new Error('Não foi possível validar seu perfil. Procure a administração do OÁSIS.');
  if(!profile.active)throw new Error('Seu acesso está desativado. Procure o administrador.');
- currentProfile=profile;
- const roleMap={administrador:'Administrador',secretaria:'Secretaria',professor:'Professor'};
- const userName=document.getElementById('topUserName');if(userName)userName.textContent=profile.full_name||currentUser.email||'Usuário';const userRole=document.getElementById('topUserRole');if(userRole)userRole.textContent=roleMap[profile.role]||'Usuário';
- document.getElementById('role').value=roleMap[profile.role]||'Professor';
- if(profile.role==='professor'){
+ const actualRole=profile.role;
+ currentProfile={...profile,systemRole:actualRole,role:actualRole==='responsavel_sistema'?'administrador':actualRole};
+ const roleMap={administrador:'Administrador',responsavel_sistema:'Responsável pelo Sistema • Acesso total',coordenador:'Coordenador',secretaria:'Secretaria',professor:'Professor'};
+ const userName=document.getElementById('topUserName');if(userName)userName.textContent=profile.full_name||currentUser.email||'Usuário';const userRole=document.getElementById('topUserRole');if(userRole)userRole.textContent=roleMap[actualRole]||'Usuário';
+ document.getElementById('role').value=actualRole==='responsavel_sistema'?'Administrador':(roleMap[actualRole]||'Professor');
+ if(actualRole==='professor'){
   cloudReady=false;
   setCloudStatus('Conectado • área do professor');
  }else{
