@@ -2,7 +2,7 @@ import { withSupabase } from "npm:@supabase/server";
 const APP_ORIGIN="https://moyses21marks-bit.github.io";
 const corsHeaders={"Access-Control-Allow-Origin":APP_ORIGIN,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,"Content-Type":"application/json","Cache-Control":"no-store"}});
-const allowedRoles=["administrador","secretaria","professor"] as const;
+const allowedRoles=["administrador","secretaria","professor","coordenador","responsavel_sistema"] as const;
 type AppRole=typeof allowedRoles[number];
 const handler=withSupabase({auth:"user"},async(req:Request,ctx)=>{
  const origin=req.headers.get("Origin");
@@ -13,11 +13,14 @@ const handler=withSupabase({auth:"user"},async(req:Request,ctx)=>{
   const userClient=ctx.supabase,admin=ctx.supabaseAdmin,actorId=String(ctx.userClaims?.id||"");
   if(!actorId)return json({error:"Authentication required"},401);
   const {data:actorProfile,error:profileError}=await userClient.from("profiles").select("role,active").eq("id",actorId).single();
-  if(profileError||!actorProfile?.active||actorProfile.role!=="administrador")return json({error:"Administrator access required"},403);
+  const isOwner=actorProfile?.role==="responsavel_sistema";
+  if(profileError||!actorProfile?.active||!["administrador","responsavel_sistema"].includes(actorProfile.role))return json({error:"Administrator access required"},403);
   const body=await req.json().catch(()=>({})),action=String(body.action||"");
   const protectLastAdmin=async(targetId:string)=>{
    const {data:target}=await admin.from("profiles").select("role,active").eq("id",targetId).maybeSingle();
-   if(target?.role==="administrador"&&target.active){const {count}=await admin.from("profiles").select("id",{count:"exact",head:true}).eq("role","administrador").eq("active",true);if((count||0)<=1)throw new Error("Não é permitido remover ou desativar o último administrador ativo.");}
+   if(target?.role==="responsavel_sistema"&&!isOwner)throw new Error("Somente o Responsável pelo Sistema pode alterar a conta de Responsável.");
+   if(target?.role==="administrador"&&target.active){const {count}=await admin.from("profiles").select("id",{count:"exact",head:true}).in("role",["administrador","responsavel_sistema"]).eq("active",true);if((count||0)<=1)throw new Error("Não é permitido remover ou desativar o último usuário com acesso administrativo total.");}
+   if(target?.role==="responsavel_sistema"&&target.active){const {count}=await admin.from("profiles").select("id",{count:"exact",head:true}).eq("role","responsavel_sistema").eq("active",true);if((count||0)<=1)throw new Error("Não é permitido remover ou desativar o último Responsável pelo Sistema.");}
    return target;
   };
   if(action==="list"){
@@ -31,6 +34,7 @@ const handler=withSupabase({auth:"user"},async(req:Request,ctx)=>{
    if(full_name.length<3||full_name.length>120)return json({error:"Informe o nome completo (3 a 120 caracteres)."},400);
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>180)return json({error:"E-mail inválido."},400);
    if(!allowedRoles.includes(role))return json({error:"Perfil inválido."},400);
+   if(role==="responsavel_sistema"&&!isOwner)return json({error:"Somente o Responsável pelo Sistema pode criar outro perfil de Responsável."},403);
    const {data:inviteData,error:inviteError}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name},redirectTo:"https://moyses21marks-bit.github.io/OASIS-CURSOS-THE/"});
    if(inviteError||!inviteData.user)return json({error:inviteError?.message||"Não foi possível enviar o convite. Verifique o SMTP do Supabase."},400);
    const active=true;
@@ -54,8 +58,10 @@ const handler=withSupabase({auth:"user"},async(req:Request,ctx)=>{
   }
   if(action==="set_role"){
    const role=String(body.role||"") as AppRole;if(!allowedRoles.includes(role))return json({error:"Perfil inválido."},400);
-   if(targetId===actorId&&role!=="administrador")return json({error:"Você não pode remover seu próprio perfil de administrador."},400);
-   await protectLastAdmin(targetId);
+   const target=await protectLastAdmin(targetId);
+   if(role==="responsavel_sistema"&&!isOwner)return json({error:"Somente o Responsável pelo Sistema pode atribuir esse perfil."},403);
+   if(target?.role==="responsavel_sistema"&&!isOwner)return json({error:"Somente o Responsável pelo Sistema pode alterar essa conta."},403);
+   if(targetId===actorId&&role!=="responsavel_sistema")return json({error:"Você não pode remover seu próprio perfil de Responsável pelo Sistema."},400);
    const {error}=await admin.from("profiles").update({role,}).eq("id",targetId);if(error)return json({error:error.message},400);
    
    await admin.from("audit_logs").insert({actor_id:actorId,action:"change_user_role",table_name:"profiles",record_id:targetId,details:{role}});
