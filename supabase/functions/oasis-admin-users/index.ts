@@ -58,7 +58,8 @@ const handler=withSupabase({auth:"user"},async(req:Request,ctx)=>{
   }
   if(action==="set_role"){
    const role=String(body.role||"") as AppRole;if(!allowedRoles.includes(role))return json({error:"Perfil inválido."},400);
-   const target=await protectLastAdmin(targetId);
+   const {data:target}=await admin.from("profiles").select("role,active").eq("id",targetId).maybeSingle();
+   if(target?.role!==role)await protectLastAdmin(targetId);
    if(role==="responsavel_sistema"&&!isOwner)return json({error:"Somente o Responsável pelo Sistema pode atribuir esse perfil."},403);
    if(target?.role==="responsavel_sistema"&&!isOwner)return json({error:"Somente o Responsável pelo Sistema pode alterar essa conta."},403);
    if(targetId===actorId&&role!=="responsavel_sistema")return json({error:"Você não pode remover seu próprio perfil de Responsável pelo Sistema."},400);
