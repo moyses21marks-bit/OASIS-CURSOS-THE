@@ -649,6 +649,7 @@ async function deleteStudent(i){
  if(!confirm('Confirma a exclusão do cadastro de '+st.name+'? Os documentos armazenados na nuvem, registros de frequência e notas vinculados pelo nome também serão removidos. Faça um backup antes de continuar.'))return;
  try{
   if(st.id){
+   const {error:supportErr}=await supabaseClient.from('student_support_needs').delete().eq('student_id',st.id);if(supportErr)throw supportErr;
    const {data:docs,error:readErr}=await supabaseClient.from('student_documents').select('id,storage_path').eq('owner_type','student').eq('owner_id',st.id);
    if(readErr)throw new Error('Não foi possível localizar os documentos do aluno: '+readErr.message);
    const paths=(docs||[]).map(x=>x.storage_path).filter(Boolean);
